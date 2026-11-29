@@ -18,13 +18,17 @@ portfolio/
 │   │   │   └── <slug>_<n>                      # Demo video recordings (resource_type: video)
 │   │   ├── models/
 │   │   │   └── <slug>_<n>                      # 3D interactive assets (.glb / .gltf) (resource_type: raw)
-│   │   └── <sanitizedVersionTag>/              # Nested release version directory (e.g., 'v1-0-0', 'v2-1-beta')
+│   │   ├── gallery/
+│   │   │   └── <slug>_<n>                      # Tagged project image gallery items (resource_type: image)
+│   │   └── <sanitizedVersionTag>/              # Nested release version directory (dots preserved, e.g., 'v1.0.0', 'v2.1.0-beta.1')
 │   │       ├── images/
 │   │       │   └── <slug>_<n>                  # Version release banner/preview (resource_type: image)
 │   │       ├── videos/
 │   │       │   └── <slug>_<n>                  # Version release video demo (resource_type: video)
-│   │       └── models/
-│   │           └── <slug>_<n>                  # Version release 3D model (resource_type: raw)
+│   │       ├── models/
+│   │       │   └── <slug>_<n>                  # Version release 3D model (resource_type: raw)
+│   │       └── gallery/
+│   │           └── <slug>_<n>                  # Tagged version release gallery items (resource_type: image)
 │   │
 │   └── misc/                                   # Fallback directory when project slug and title cannot be derived
 │       ├── images/
@@ -46,6 +50,11 @@ portfolio/
 │   └── <skill-name>/                           # Hyphenated, URL-safe skill name (e.g., 'typescript', 'react-native')
 │       └── <skill-name>                        # Skill brand/tech icon (resource_type: image)
 │
+├── people/
+│   └── <person-name>/                          # Derived, lowercase hyphenated name (e.g., 'ada-lovelace')
+│       └── <person-name>                       # Person profile picture (resource_type: image)
+│                                               # Note: Legacy assets under 'contributors/' remain intact in Cloudinary
+│
 ├── certificate/                                # Flat certificate storage (note singular directory name)
 │   └── <org>_<title>_<year>                    # Formatted ID (e.g., 'google_cloud_certified_2025') (resource_type: image)
 │
@@ -62,7 +71,7 @@ portfolio/
 └── site_config/                                # Global portfolio avatar & site configuration assets
     ├── pfp_<timestamp>                         # Profile picture upload (e.g., 'pfp_1729603928123') (resource_type: image)
     └── resume/                                 # Resume PDF file storage
-        └── resume_date_{num}.pdf               # Incremental resume PDF upload (e.g., 'resume_date_1.pdf') (resource_type: auto)
+        └── resume_date_{num}                   # Incremental resume PDF upload without extension (e.g., 'resume_date_1') (resource_type: auto)
 ```
 
 ---
@@ -86,10 +95,12 @@ graph TD
     ProjSlug --> PImages["images/ &rarr; &lt;slug&gt;_&lt;n&gt;"]
     ProjSlug --> PVideos["videos/ &rarr; &lt;slug&gt;_&lt;n&gt;"]
     ProjSlug --> PModels["models/ &rarr; &lt;slug&gt;_&lt;n&gt; (raw)"]
+    ProjSlug --> PGallery["gallery/ &rarr; &lt;slug&gt;_&lt;n&gt;"]
     ProjSlug --> PVersion["&lt;versionTag&gt;/"]
     PVersion --> PVImages["images/ &rarr; &lt;slug&gt;_&lt;n&gt;"]
     PVersion --> PVVideos["videos/ &rarr; &lt;slug&gt;_&lt;n&gt;"]
     PVersion --> PVModels["models/ &rarr; &lt;slug&gt;_&lt;n&gt; (raw)"]
+    PVersion --> PVGallery["gallery/ &rarr; &lt;slug&gt;_&lt;n&gt;"]
 
     %% Skills branch
     Skills --> SkillName["&lt;skill-name&gt;/ &rarr; &lt;skill-name&gt;"]
@@ -107,7 +118,7 @@ graph TD
     %% SiteConfig branch
     SiteConfig --> PFP["pfp_&lt;timestamp&gt;"]
     SiteConfig --> ResumeDir["resume/"]
-    ResumeDir --> ResumePDF["resume_date_&lt;num&gt;.pdf (auto)"]
+    ResumeDir --> ResumePDF["resume_date_&lt;num&gt; (auto)"]
 ```
 
 ---
@@ -119,46 +130,45 @@ graph TD
 | **Project Banner** | `image` (max 1) | `portfolio/projects/<slug>/images` | `<slug>_<n>` | `image` | `portfolio/projects/shibraj-portfolio/images/shibraj-portfolio_1` |
 | **Project Video Demo** | `videoDemo` (max 1) | `portfolio/projects/<slug>/videos` | `<slug>_<n>` | `video` | `portfolio/projects/shibraj-portfolio/videos/shibraj-portfolio_1` |
 | **Project 3D Model** | `threeDModel` (max 1) | `portfolio/projects/<slug>/models` | `<slug>_<n>` | `raw` | `portfolio/projects/shibraj-portfolio/models/shibraj-portfolio_1` |
-| **Project Version Image** | `image` (max 1) | `portfolio/projects/<slug>/<versionTag>/images` | `<slug>_<n>` | `image` | `portfolio/projects/shibraj-portfolio/v1-0-0/images/shibraj-portfolio_1` |
-| **Project Version Video** | `videoDemo` (max 1) | `portfolio/projects/<slug>/<versionTag>/videos` | `<slug>_<n>` | `video` | `portfolio/projects/shibraj-portfolio/v1-0-0/videos/shibraj-portfolio_1` |
-| **Project Version 3D Model** | `threeDModel` (max 1) | `portfolio/projects/<slug>/<versionTag>/models` | `<slug>_<n>` | `raw` | `portfolio/projects/shibraj-portfolio/v1-0-0/models/shibraj-portfolio_1` |
+| **Project Gallery Images** | `galleryImages` (max 10) / `galleryImage` (max 1) | `portfolio/projects/<slug>/gallery` | `<slug>_<n>` | `image` | `portfolio/projects/shibraj-portfolio/gallery/shibraj-portfolio_1` |
+| **Project Version Image** | `image` (max 1) | `portfolio/projects/<slug>/<versionTag>/images` | `<slug>_<n>` | `image` | `portfolio/projects/shibraj-portfolio/v1.0.0/images/shibraj-portfolio_1` |
+| **Project Version Video** | `videoDemo` (max 1) | `portfolio/projects/<slug>/<versionTag>/videos` | `<slug>_<n>` | `video` | `portfolio/projects/shibraj-portfolio/v1.0.0/videos/shibraj-portfolio_1` |
+| **Project Version 3D Model** | `threeDModel` (max 1) | `portfolio/projects/<slug>/<versionTag>/models` | `<slug>_<n>` | `raw` | `portfolio/projects/shibraj-portfolio/v1.0.0/models/shibraj-portfolio_1` |
+| **Project Version Gallery Images** | `galleryImages` (max 10) / `galleryImage` (max 1) | `portfolio/projects/<slug>/<versionTag>/gallery` | `<slug>_<n>` | `image` | `portfolio/projects/shibraj-portfolio/v1.0.0/gallery/shibraj-portfolio_1` |
 | **Skill Icon** | `logoUrl` (max 1) | `portfolio/skills/<derived-skill-name>` | `<derived-skill-name>` | `image` | `portfolio/skills/typescript/typescript` |
 | **Certificate Media** | `mediaUrl` (max 1) | `portfolio/certificate` | `<org>_<title>_<year>` | `image` | `portfolio/certificate/google_cloud_architect_2025` |
 | **Experience Icon** | `iconUrl` (max 1) | `portfolio/experiences/<tag>/<orgSlug>/icons` | `experience_icon` | `image` | `portfolio/experiences/focus/google-dsc/icons/experience_icon` |
 | **Experience Media Gallery** | `mediaUrls` (max 10) | `portfolio/experiences/<tag>/<orgSlug>/media` | `experience_media_<n>` | `image` | `portfolio/experiences/focus/google-dsc/media/experience_media_1` |
 | **Experience Certificates** | `certificateUrls` (max 10) | `portfolio/experiences/<tag>/<orgSlug>/certificates` | `experience_certificate_<n>` | `image` | `portfolio/experiences/focus/google-dsc/certificates/experience_certificate_1` |
 | **Site Config Avatar (PFP)** | `pfp` / `pfpUrl` / `image` (max 1) | `portfolio/site_config` | `pfp_<timestamp>` | `image` | `portfolio/site_config/pfp_1729603928123` |
-| **Site Config Resume PDF** | `resume` / `resumeFile` / `resumePdf` / `pdf` (max 1) | `portfolio/site_config/resume` | `resume_date_{num}.pdf` | `auto` | `portfolio/site_config/resume/resume_date_1.pdf` |
+| **Site Config Resume PDF** | `resume` / `resumeFile` / `resumePdf` / `pdf` (max 1) | `portfolio/site_config/resume` | `resume_date_{num}` | `auto` | `portfolio/site_config/resume/resume_date_1` |
 | **Misc Fallback** | `image` / `videoDemo` / `threeDModel` | `portfolio/projects/misc/<type>` | `misc_<n>` | `image` / `video` / `raw` | `portfolio/projects/misc/images/misc_1` |
 | **Profile Route Fallback** | `image` / `videoDemo` / `threeDModel` | `portfolio/profile/<type>` | `profile_<n>` | `image` / `video` / `raw` | `portfolio/profile/images/profile_1` |
 
 ---
 
-## 4. Sequential Naming & Cloudinary Search API
+## 4. Unique Suffix Naming & Cloudinary Upload Configuration
 
-To prevent accidental asset overwrites without generating long random UUIDs, `about-core` implements **sequential numeric suffix naming** (`<base>_1`, `<base>_2`, `<base>_3`, ...).
+To prevent accidental asset overwrites without eventually consistent search races, `about-core` generates unique public IDs appending a short unique suffix (`<base>_${Date.now()}_${random}`) and explicitly passes `overwrite: false` to Cloudinary.
 
-### Algorithm for General Media (`getNextPublicId`)
+### Algorithm for General Media (`getUniquePublicId`)
 
-1. **Request-Level Cache (`FolderCache`)**:
-   - Each HTTP request creates an isolated in-memory `Map<string, string[] | null>`.
-   - When a file in `folder` is processed, `cache.has(folder)` checks if existing public IDs were already retrieved during this request.
-2. **Cloudinary Search API Execution**:
-   - If not cached, the Search API executes:
+1. **Format & Entropy**:
+   - Each uploaded file is assigned a unique public ID:
      ```ts
-     cloudinary.search.expression(`folder:${folder}`).max_results(500).execute()
+     export const getUniquePublicId = (base: string): string => {
+       const timestamp = Date.now();
+       const random = Math.random().toString(36).substring(2, 8);
+       return `${base}_${timestamp}_${random}`;
+     };
      ```
-   - The public IDs returned are mapped and cached.
-3. **Suffix Extraction & Increment**:
-   - Finds existing IDs starting with `${folder}/${base}_`.
-   - Parses the numeric suffixes (e.g. `_1`, `_2`), computes `Math.max(...numbers) + 1`, and formats `${base}_${next}`.
-   - The newly generated public ID is immediately added to the in-memory cache so subsequent files within the *same* request automatically increment to `next + 1` without issuing redundant Search API calls.
-4. **Resilient Fallback**:
-   - If the Cloudinary Search API rate-limits, errors, or fails, the folder entry is marked as `null` in the cache.
-   - The function gracefully falls back to timestamp-based naming:
-     ```ts
-     return `${base}_${Date.now()}`;
-     ```
+   - Suffix combines epoch millisecond timestamp and base-36 random string.
+2. **Explicit `overwrite: false` Protection**:
+   - Every media upload specifies `overwrite: false` unless explicitly overridden. If an ID collision were ever attempted, Cloudinary rejects the overwrite rather than destroying existing media.
+3. **No Search API Eventual-Consistency Races**:
+   - Replaces the legacy Search-snapshot sequential numbering (`<base>_1`, `<base>_2`), which was vulnerable to eventual-consistency delays where back-to-back requests picked the same ID.
+4. **Isolated Request Rollbacks**:
+   - `cleanupUploadedVersionMedia(req)` tracks each request's own uploaded assets in `req.uploadedMediaAssets`. On failure, it destroys only the request's newly created assets, leaving existing database-referenced assets untouched.
 
 ### Algorithm for Resume PDF (`getNextResumePublicId`)
 
@@ -166,15 +176,16 @@ To prevent accidental asset overwrites without generating long random UUIDs, `ab
 2. **Search Expression**: `folder:portfolio/site_config/resume`.
 3. **Suffix & Number Parsing**:
    - Scans existing IDs in `portfolio/site_config/resume` matching `resume_date_{num}` or `resume_date_{num}.pdf`.
+   - Pre-existing extensions (`.pdf`, `.pdf.pdf`) are stripped prior to parsing.
    - Parses `{num}` via `parseInt(match[1], 10)` and determines `next = Math.max(...numbers) + 1`.
-   - Formats public ID as:
+   - Formats public ID without file extension as:
      ```ts
-     return `resume_date_${next}.pdf`;
+     return `resume_date_${next}`;
      ```
 4. **Error & Fallback Handling**:
-   - If Cloudinary Search is unreachable, falls back to clean timestamp naming:
+   - If Cloudinary Search is unreachable, falls back to clean timestamp naming without extension:
      ```ts
-     return `resume_date_${Date.now()}.pdf`;
+     return `resume_date_${Date.now()}`;
      ```
 5. **Database Persistence**:
    - The resulting Cloudinary `secure_url` is saved directly to `resumeUrl` on the `SiteConfig` document in MongoDB.
@@ -197,12 +208,35 @@ To prevent accidental asset overwrites without generating long random UUIDs, `ab
 
 ### 5.3 Special Sanitization Rules
 - **Project Slugs**: Derived from `req.body.slug` or `req.body.title`, converted to lowercase, stripped of non-alphanumeric characters, and formatted with single hyphens (`shibraj-portfolio`).
-- **Version Tags**: Trimmed, lowercased, and sanitized (`v1.0.0` &rarr; `v1-0-0`) to form safe folder names.
+- **Version Tags**: Trimmed, lowercased, and sanitized while **preserving dots** (`v1.0.0` &rarr; `v1.0.0`, `v2.1.0-beta.1` &rarr; `v2.1.0-beta.1`). Non-alphanumeric characters other than `.` and `_` become `-` (spaces, slashes, colons), consecutive dots are neutralized (`..` &rarr; `-`) to prevent path traversal, leading/trailing dots/hyphens are stripped, and long tags are capped at 64 characters.
 - **Skill Names**: Normalized to lowercase alphanumeric hyphens (`c++` &rarr; `c`, `node.js` &rarr; `node-js`).
-- **Certificate Public IDs**: Formatted as `${orgSlug}_${titleSlug}_${year}` where year is extracted via regex `(19\d\d|20\d\d)` from title or date, defaulting to current year.
+- **Certificate Public IDs**: Formatted as sequential `${orgSlug}_${titleSlug}_${year}_${n}` (e.g., `google_cloud_certified_2025_1`) in `portfolio/certificate/`, using `getNextPublicId` to prevent collision and overwrite of existing assets on duplicate uploads or re-uploads.
 - **Experience Organizations**: Case-insensitively matched in MongoDB; the slug is used to namespace experience icon, media, and certificate subdirectories.
 - **Profile Picture History**: Avatar uploads to `portfolio/site_config/` generate a unique `pfp_<timestamp>` public ID, returning both `pfpUrl` and `pfpPublicId`. New uploads are prepended to `pfpHistory` in MongoDB, enabling full avatar rollback and reuse.
-- **Resume Uploads**: PDF files uploaded on `resume`, `resumeFile`, `resumePdf`, or `pdf` are processed under `portfolio/site_config/resume/` using `resume_date_{num}.pdf` (or `resume_date_{timestamp}.pdf` fallback) and saved to `resumeUrl` on `SiteConfig`.
+- **Resume Uploads**: PDF files uploaded on `resume`, `resumeFile`, `resumePdf`, or `pdf` are processed under `portfolio/site_config/resume/` using `resume_date_{num}` (or `resume_date_{timestamp}` fallback). Extensions are excluded from `public_id`, and the provider-returned `secure_url` is saved directly to `resumeUrl` on `SiteConfig`.
+
+### 5.4 Gallery Upload Pipeline & Constraints
+- **Dedicated Gallery Endpoints**:
+  - Project gallery: `portfolio/projects/<slug>/gallery/` with public ID `<slug>_<n>`.
+  - Version gallery: `portfolio/projects/<slug>/<sanitizedVersionTag>/gallery/` with public ID `<slug>_<n>`.
+- **Allowed Formats & Limits**:
+  - **MIME Types**: Images only (`image/jpeg`, `image/jpg`, `image/png`, `image/webp`, `image/gif`, `image/svg+xml`), identical to the project `image` field. Non-image files (videos, 3D models `.glb`, PDFs, etc.) are rejected with `400 Bad Request` and trigger immediate cleanup of any uploaded files.
+  - **File Size**: Maximum 100 MB per file.
+  - **Batch Limit**: At most 10 files per request via `galleryImages` (or 1 file via `galleryImage` for single-item updates). Exceeding 10 files returns `400 Bad Request`.
+  - **Collection Cap**: At most 30 gallery items per project and at most 30 gallery items per version. If adding images would exceed 30 items, the request is rejected with `400 Bad Request`, nothing is persisted to MongoDB, and any uploaded assets are rolled back.
+- **Rollback Behavior**:
+  - If a gallery upload request subsequently fails (e.g., `400 Bad Request`, `404 Not Found`, `409 Conflict`, or `500 Server Error`), all newly uploaded files in that request are destroyed via `cleanupUploadedVersionMedia(req)` using `resource_type: "image"` and their exact Cloudinary public IDs.
+  - On successful requests, nothing is destroyed.
+  - Replacing an existing item's image (`PUT .../gallery/:imageId`) updates the URL in MongoDB but retains the previous Cloudinary asset (assets are kept, consistent with project deletion).
+  - Deleting a gallery item (`DELETE .../gallery/:imageId`) removes the item subdocument from MongoDB while retaining the Cloudinary asset.
+
+### 5.6 People Profile Pictures
+- **Path & Public ID**: `portfolio/people/<derived-name>/<derived-name>` where `<derived-name>` is lowercase alphanumeric with hyphens (e.g., `ada-lovelace`). (Note: Pre-existing assets in `portfolio/contributors/` stay where they are).
+- **File Validation**: Images only (JPEG, PNG, WebP, GIF, SVG), 100 MB max file size. Non-image files return 400 Bad Request.
+- **Rollback on Failure**: If the request fails before the person document is saved to MongoDB, newly uploaded Cloudinary assets are rolled back via `cleanupUploadedVersionMedia(req)`.
+- **Updates & Asset Retention**: Updating a person's picture (`PUT /api/v1/people/:id`) replaces the URL on the document and retains the old Cloudinary asset (consistent with project edits). Deleting a person retains Cloudinary assets.
+
+
 
 ---
 

@@ -12,13 +12,13 @@ The architecture is strictly decoupled: `About-client` never connects directly t
 
 ---
 
-## 2. Implementation Status & Audit (October 2026)
+## 2. Implementation Status & Audit (November 2026)
 
 ### Key Metrics
-* **Unit & Integration Tests**: 238 tests across 78 test suites passing (`npm test` via native Node.js runner with `tsx`).
+* **Unit & Integration Tests**: 295 tests across 88 test suites passing (`npm test` via native Node.js runner with `tsx`).
 * **TypeScript Health**: 0 type diagnostics under strict mode (`npx tsc --noEmit`).
 * **Framework Stack**: Next.js `16.3.8`, React `19.2.8`, Tailwind CSS `^4`, TypeScript `^5`.
-* **Admin Subsystem**: Admin shell (`AdminSidebar`, `HeaderTitle`, `layout.tsx`), Overview dashboard (`/admin/overview`), Skills & Achievements (`/admin/skills-achievements`), and Certificates (`/admin/certificates`) fully operational with Evangelion design system, WebGL PatternWaves background, and backend telemetry polling.
+* **Admin Subsystem**: Admin shell (`AdminSidebar`, `HeaderTitle`, `SideDrawer`, `layout.tsx`), Overview (`/admin/overview`), Site Config (`/admin/config`), Skills & Achievements (`/admin/skills-achievements`), Certificates (`/admin/certificates`), and Experiences (`/admin/experiences`) are implemented with the Evangelion design system, WebGL `PatternWaves` background, `AsciiReveal` skeletons, and server-side `/api/admin/[[...path]]` proxy. `/admin/projects` and `/admin/logs` are linked in `AdminSidebar` and planned next.
 
 ---
 
@@ -97,23 +97,32 @@ The application enforces a strict zero-fallback policy for environment configura
 
 ---
 
-### 3.4 Shared API Client & Backend Service Layer (`web/src/lib/api/`)
-Provides type-safe HTTP communication with the `about-core` backend:
+### 3.4 Shared API Client, Backend Contract (`about-core`) & Sync Status (`web/src/lib/api/`)
+Provides type-safe HTTP communication with the `about-core` backend (authoritative specs in [`.agents/backend mem/API_HANDOFF.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/backend%20mem/API_HANDOFF.md), [`api_working.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/backend%20mem/api_working.md), [`architecture-spec.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/backend%20mem/architecture-spec.md), [`cloudinary.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/backend%20mem/cloudinary.md), and [`context.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/backend%20mem/context.md)):
 
 * **`client.ts` (`apiClient<T>`)**:
   * Normalizes base URLs and query parameters (omitting `null` and `undefined`).
-  * Injects `Authorization: Bearer <ADMIN_SECRET>` automatically when `auth: true` is passed.
+  * On client-side requests with `auth: true`, automatically routes through the Next.js server-side proxy (`/api/admin/[[...path]]/route.ts`), which validates the HTTP-only `admin_session` cookie, enforces CSRF `Origin` / `Sec-Fetch-Site` checks on mutations, and injects `Authorization: Bearer <ADMIN_SECRET>` server-side.
   * Timeout management: Uses `AbortSignal.timeout(10000)` combined with caller-provided signals via `AbortSignal.any`.
   * FormData detection: Preserves runtime-calculated multipart boundaries when uploading files.
   * Normalizes API errors into `ApiClientError` instances with HTTP status code and server messages.
-* **`types.ts`**: Strict TypeScript interfaces matching backend Mongoose schemas:
-  * `Project`, `ProjectStatus` (`"invisible" | "planning" | "work_in_progress" | "delay_hold" | "active"`), `Contributor`, `SocialLink`, `ThreeDModelConfig`, `ProjectVersion`.
-  * `SiteConfig`, `LogEntry`, `LogLevel` (`"INFO" | "WARN" | "ERROR"`).
-  * Envelope types: `ApiResponse<T>`, `ApiListResponse<T>`, `ApiPaginatedResponse<T>`, `ApiErrorResponse`.
-* **Services**:
-  * **`projectService.ts`**: `getProjects` (with category, featured, tag filters), `getCategories`, `getProjectBySlug`, `createProject`, `updateProject`, `deleteProject`, and `appendProjectVersion`. Automatically serializes nested objects to JSON strings when `FormData` is used for media uploads.
-  * **`configService.ts`**: `getConfig`, `updateConfig`.
-  * **`logService.ts`**: `getLogs` with pagination (`page`, `limit` clamped 1..500) and `date`/`month`/`year`/`level` filters.
+* **Implemented Client Services (`web/src/lib/api/`)**:
+  * `projectService.ts`, `configService.ts`, `logService.ts`, `skillService.ts`, `achievementService.ts`, `certificateService.ts`, `experienceService.ts`, `healthService.ts` (re-exported via `index.ts`).
+* **`about-core` Backend Capabilities (8 Core Collections)**:
+  * **Collections**: `Project`, `Person`, `SiteConfig`, `Skill`, `Certificate`, `Achievement`, `Experience`, `LogEntry`.
+  * **People (`/api/v1/people`)**: Shared people collection replacing legacy embedded contributors. `Project` and `ProjectVersion` reference `Person` via `contributors: [{ contributor: ObjectId, role? }]` and `hostedBy: ObjectId[]` on write, returning flattened `IContributorResponse[]` / `IPersonResponse[]` on read. Deleting a referenced person returns `409 Conflict` with project/version contributor & host counts.
+  * **Projects & Versions (`/api/v1/projects`, `/api/v1/admin/projects`)**:
+    * `GET /api/v1/admin/projects` returns all projects including `invisible` drafts, with `?status`, `?category`, `?featured`, `?tag`, `?host`, `?forked` filters.
+    * `Project` includes `host` (`"self" | "people"`), `hostedBy`, `forkedFrom` (`string | null`), and `gallery: IGalleryImage[]`. `POST /projects` always starts with `versions: []`; `PUT /projects/:id` ignores `gallery` and `versions`.
+    * `PUT` & `DELETE /api/v1/projects/:slug/versions/:versionId` provide in-place version updates/deletions, extended version metadata (`status`, `startDate`, `endDate`, `deployedLink`, `githubLink`, `contributors`, `socialLinks`, `host`, `hostedBy`), computed `effectiveHost`/`effectiveHostedBy`, and `gallery: []`.
+  * **Tagged Image Galleries (`/gallery`)**: Both projects and versions support up to 30 `IGalleryImage` items (`_id`, `url`, `tags` max 8, `caption` max 200 chars), batch uploads up to 10 files (`galleryImages` + `galleryMeta`), reordering (`/gallery/order`), and atomic item `PUT`/`DELETE` (`/:imageId`).
+  * **Achievements**: Includes `featured: boolean` and `GET /api/v1/achievements?featured=true|false`.
+  * **Admin Request Logs (`/api/v1/admin/logs`)**: Successful `GET` requests (`statusCode < 400`) are deduplicated per UTC day (`dayKey`) by `(method, endpoint, ip, userAgent, dayKey)`, incrementing `visits` (`LogEntry` adds `userAgent`, `dayKey`, `visits`).
+  * **Global URL Validation & Cloudinary Safeguards**: Strict WHATWG `http:`/`https:` validation across all writable URL fields (`""` clears optional fields) with Cloudinary rollback on failure. General media uses `getUniquePublicId` (`<base>_${timestamp}_${random}`, `overwrite: false`); `sanitizeVersionTag` preserves dots (e.g. `v1.0.0`); certificates use `${orgSlug}_${titleSlug}_${year}_${n}`; resumes use extensionless `resume_date_{num}` (`resource_type: "auto"`).
+* **Pending Client-vs-Backend Sync Gaps** *(to address when implementing `/admin/projects`, `/admin/logs`, and `App/`)*:
+  * `web/src/lib/api/types.ts` & `projectService.ts` still use the legacy embedded `Contributor` interface (`{ name, profilePicUrl, profileLink }`) and do not yet expose `Person`, `IGalleryImage`, `host`/`hostedBy`/`forkedFrom`, `GET /api/v1/admin/projects`, `PUT`/`DELETE` version endpoints, or `/gallery` endpoints.
+  * `peopleService.ts` is not yet created in `web/src/lib/api/`.
+  * `achievementService.ts` (`getAchievements`) does not yet accept `?featured`, and `LogEntry` in `types.ts` does not yet include `userAgent`, `dayKey`, or `visits`.
 
 ---
 
@@ -127,9 +136,7 @@ The frontend incorporates interactive shader and animation components dynamicall
 ---
 
 ### 3.6 Mobile Client Contract (`App/`)
-For the planned Kotlin Android client, `web/src/lib/api/KOTLIN_CONTRACT.md` documents 1:1 mappings between TypeScript interfaces and `kotlinx.serialization` `@Serializable` data classes.
-* Data models: `Project`, `ProjectVersion`, `ThreeDModelConfig`, `Contributor`, `SocialLink`, `SiteConfig`, `LogEntry`.
-* Envelope responses: `ApiResponse<T>`, `ApiListResponse<T>`, `ApiPaginatedResponse<T>`.
+For the planned Kotlin Android client, `web/src/lib/api/KOTLIN_CONTRACT.md` documents 1:1 mappings between TypeScript interfaces and `kotlinx.serialization` `@Serializable` data classes (`Project`, `ProjectVersion`, `ThreeDModelConfig`, `Contributor`, `SocialLink`, `SiteConfig`, `LogEntry`, `Skill`, `Certificate`, `Achievement`, `Experience`). Note: `KOTLIN_CONTRACT.md` also needs updating alongside `types.ts` for `Person`, `GalleryImage`, `host`/`hostedBy`/`forkedFrom`, `Achievement.featured`, `SiteConfig.resumeUrl`, and `LogEntry` deduplication fields.
 
 ---
 
@@ -138,43 +145,44 @@ For the planned Kotlin Android client, `web/src/lib/api/KOTLIN_CONTRACT.md` docu
 ```
 About-client/
 ├── .agents/                                # Agent knowledge base & workflow configurations
-│   ├── api-handoff.md                      # Backend API specification & endpoint contracts
 │   ├── architecture.md                     # Monorepo architecture overview
+│   ├── backend mem/                        # Synced backend memory from about-core
+│   │   ├── API_HANDOFF.md                  # Authoritative backend API specification
+│   │   ├── api_working.md                  # Endpoint-to-Mongoose DB interaction guide
+│   │   ├── architecture-spec.md            # Mongoose models, endpoints & Cloudinary layout
+│   │   ├── backend-working.md              # Backend repo directory & middleware overview
+│   │   ├── cloudinary.md                   # Cloudinary folder hierarchy & upload pipeline
+│   │   ├── context.md                      # Backend repository context
+│   │   └── skills.md                       # Skill resource specification
 │   ├── context.md                          # Current repository state, audit, and context (this file)
 │   ├── rules.md                            # Development principles and code standards
+│   ├── rules/graphify.md                   # Always-on Graphify knowledge graph rule
+│   ├── workflows/graphify.md               # Graphify workflow
 │   ├── token-budget-advisor.md             # LLM context budget guidelines
-│   └── skills/                             # Domain-specific skill guides
-│       ├── backend-patterns.md             # Express API patterns & Mongoose integration
-│       ├── benchmark.md                    # Benchmarking standards
-│       ├── browserqa.md                    # Browser QA and automated end-to-end testing
-│       ├── seo.md                          # SEO & metadata patterns
-│       ├── bettercode/                     # Quality checklists (TDD, security, code health)
-│       ├── blencorp claude-code-kit.../     # Tailwind CSS design system kit
-│       ├── designs/                        # WebGL shaders and UI animation specifications
-│       ├── kotlin/                         # Android Kotlin coroutines, flows, Ktor & testing
-│       ├── next/                           # Next.js & Turbopack conventions
-│       ├── react js/                       # React patterns, testing, and performance
-│       └── vercel next.js canary skills/   # Canary caching, PPR, and dev loops
+│   └── skills/                             # Domain-specific skill guides (including graphify/)
+├── graphify-out/                           # Persistent Graphify knowledge graph & reports
 ├── web/                                    # Next.js 16 Web Application
 │   ├── src/
 │   │   ├── app/                            # App Router routes & API endpoints
+│   │   │   ├── admin/                      # Admin console (overview, config, skills-achievements, certificates, experiences)
+│   │   │   ├── api/admin/[[...path]]/      # Server-side proxy injecting ADMIN_SECRET + CSRF checks
 │   │   │   ├── api/auth/                   # OAuth, password verification, session, logout
+│   │   │   ├── dashboard/                  # Redirects to /admin/overview
 │   │   │   ├── error/                      # Dynamic Evangelion error routes (/error/[code])
 │   │   │   ├── not-found.tsx               # Next.js 404 handler (Evangelion ErrorScreen)
 │   │   │   ├── error.tsx                   # Next.js 500 runtime error boundary
 │   │   │   ├── login/                      # 2FA Login terminal (LoginClient.tsx)
 │   │   │   ├── layout.tsx                  # Root layout with fonts (Exo 2, Geist)
 │   │   │   └── page.tsx                    # Root redirect to /dashboard
-│   │   ├── components/                     # Reusable components
-│   │   │   ├── ErrorScreen.tsx             # Evangelion-styled Error Screen template
-│   │   │   └── designs/                    # WebGL, Three.js, GSAP design components
+│   │   ├── components/                     # Reusable components (admin shell, ErrorScreen, LiquidButton, PdfViewer, designs/)
 │   │   ├── lib/
 │   │   │   ├── api/                        # Shared API client, types, services, Kotlin contract
 │   │   │   ├── auth/                       # Crypto utilities, session tokens, security guards
+│   │   │   ├── hooks/useLatestRequest.ts   # Latest-request-wins async hook
 │   │   │   └── env.ts                      # Strict environment variable validation
 │   │   └── proxy.ts                        # Next.js 16 route protection middleware
-│   ├── tests/                              # Node.js test runner suites (86 passing tests)
-│   ├── public/                             # Static public assets (fonts, icons)
+│   ├── tests/                              # Node.js test runner suites (295 passing tests / 88 suites)
+│   ├── public/                             # Static public assets (fonts, SVGs, Evangelion artwork)
 │   ├── package.json                        # Scripts and dependencies
 │   └── tsconfig.json                       # Strict TypeScript configuration
 └── agents.md                               # Root entry point & instructions for AI agents
@@ -200,7 +208,7 @@ From `web/`:
 # Start development server
 npm run dev
 
-# Run full test suite (72 tests)
+# Run full test suite (295 tests / 88 suites)
 npm test
 
 # Type-check TypeScript strictly

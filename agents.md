@@ -10,7 +10,7 @@ This repository houses the client-side interfaces of Shibraj's portfolio ecosyst
 
 * **Repository Context**: Always review [`.agents/context.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/context.md) for current implementation status, authentication architecture, and subsystem states.
 * **Architecture Spec**: Consult [`.agents/architecture.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/architecture.md) for monorepo layout and communication patterns.
-* **Backend API Contract**: Strictly follow [`.agents/api-handoff.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/api-handoff.md) when integrating with `about-core` endpoints, query filters, and multipart uploads.
+* **Backend API Contract**: Strictly follow [`.agents/backend mem/API_HANDOFF.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/backend%20mem/API_HANDOFF.md) (and companion specs in `.agents/backend mem/`: [`context.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/backend%20mem/context.md), [`architecture-spec.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/backend%20mem/architecture-spec.md), [`api_working.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/backend%20mem/api_working.md), [`cloudinary.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/backend%20mem/cloudinary.md)) when integrating with `about-core` endpoints, query filters, and multipart uploads.
 * **Kotlin Client DTO Mapping**: Follow [`web/src/lib/api/KOTLIN_CONTRACT.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/web/src/lib/api/KOTLIN_CONTRACT.md) for 1:1 `kotlinx.serialization` model alignment.
 * **Development Rules**: Adhere to [`.agents/rules.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/rules.md). Do not bypass type safety, environment validation, or test requirements.
 
@@ -39,7 +39,7 @@ When implementing features, refactoring code, or designing components, always co
 
 ### Backend Integration & Patterns
 * **Express & API Client Patterns**: `.agents/skills/backend-patterns.md`
-* **API Handoff & Serialization**: `.agents/api-handoff.md`
+* **API Handoff & Serialization**: `.agents/backend mem/API_HANDOFF.md`, `.agents/backend mem/architecture-spec.md`, `.agents/backend mem/api_working.md`, `.agents/backend mem/cloudinary.md`
 
 ### Quality Assurance, TDD & Security
 * **TDD & Verification Loops**: `.agents/skills/bettercode/tdd-workflow.md` & `verification-loop.md`
@@ -61,7 +61,7 @@ When implementing features, refactoring code, or designing components, always co
    * Factor 2 verifies admin passphrase using constant-time comparison (`timingSafeCompare`).
    * Route protection is enforced via `web/src/proxy.ts` guarding `/dashboard/:path*`, `/admin/:path*`, and `/api/admin/:path*`.
 5. **Open Redirect Defense**: Always sanitize destination query parameters with `getSafeReturnTo` from `web/src/lib/auth/returnTo.ts` to neutralize protocol-relative (`//`), Windows backslash (`/\`), and control-character bypasses.
-6. **Multipart Media Handling**: When uploading assets (`image`, `videoDemo`, `threeDModel`), construct `FormData` with exact field names matching `about-core` Multer expectations, and serialize nested objects/arrays to JSON strings.
+6. **Multipart Media Handling**: When uploading assets (`image`, `videoDemo`, `threeDModel`, `galleryImages`, `galleryImage`, `profilePicUrl`, `logoUrl`, `mediaUrl`, `iconUrl`, `mediaUrls`, `certificateUrls`, `pfp`, `resume`), construct `FormData` with exact field names matching `about-core` Multer expectations (see `.agents/backend mem/cloudinary.md`), and serialize nested objects/arrays to JSON strings.
 
 ---
 
@@ -71,7 +71,7 @@ When tasked with implementing features, fixing bugs, or refactoring:
 
 1. **Step 1 — Understand Context**:
    * Read [`.agents/context.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/context.md) for the active state of the project.
-   * Cross-reference [`.agents/api-handoff.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/api-handoff.md) for endpoint specifications and data models.
+   * Cross-reference [`.agents/backend mem/API_HANDOFF.md`](file:///data/programing/My%20sites%20and%20stuff/Portfolio/About-client/.agents/backend%20mem/API_HANDOFF.md) for endpoint specifications and data models.
 2. **Step 2 — Design & Apply Patterns**:
    * Consult relevant skill documents in `.agents/skills/` (Next.js, React, Tailwind, Designs, or Kotlin).
    * Follow Test-Driven Development (TDD) by establishing test specifications in `web/tests/`.
