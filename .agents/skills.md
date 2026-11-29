@@ -1,6 +1,6 @@
 # Skills API & Data Models Specification (`about-core`)
 
-This document provides the authoritative specification for the **Skill** resource in `about-core`, directly derived from `.agents/backend mem/api-handoff.md`. It covers TypeScript interfaces, data models, endpoints, multipart file uploads, and Kotlin client mappings.
+This document provides the authoritative specification for the **Skill** resource in `about-core`, directly derived from `.agents/backend mem/API_HANDOFF.md`. It covers TypeScript interfaces, data models, endpoints, multipart file uploads, and Kotlin client mappings.
 
 ---
 

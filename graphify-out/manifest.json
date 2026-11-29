@@ -707,35 +707,23 @@
     "ast_hash": "9a16e25228cff6bde4a87e096e186723",
     "semantic_hash": "9a16e25228cff6bde4a87e096e186723"
   },
-  ".agents/backend mem/api-handoff.md": {
-    "mtime": 1793184195.4483478,
-    "seen": 1795811752.0819418,
-    "ast_hash": "a8eb7f6fb4e89a38ba6430853ab6741b",
-    "semantic_hash": "a8eb7f6fb4e89a38ba6430853ab6741b"
-  },
-  ".agents/backend mem/api-working.md": {
-    "mtime": 1793184209.4551094,
-    "seen": 1795811752.0819435,
-    "ast_hash": "26ca6ed41c69bea9a0c4bb67c5ba0976",
-    "semantic_hash": "26ca6ed41c69bea9a0c4bb67c5ba0976"
-  },
   ".agents/backend mem/architecture-spec.md": {
-    "mtime": 1793184226.594417,
-    "seen": 1795811752.0819454,
-    "ast_hash": "e86053c53154000745d15437bc49cade",
-    "semantic_hash": "e86053c53154000745d15437bc49cade"
+    "mtime": 1794065582.2102323,
+    "seen": 1795963000.531392,
+    "ast_hash": "e611c835397e2afaa2308e33edebd754",
+    "semantic_hash": "e611c835397e2afaa2308e33edebd754"
   },
   ".agents/backend mem/backend-working.md": {
-    "mtime": 1793184241.7955434,
-    "seen": 1795811752.081947,
-    "ast_hash": "2b076f7f8382e364e9dc314af4e781a0",
-    "semantic_hash": "2b076f7f8382e364e9dc314af4e781a0"
+    "mtime": 1794165554.4018276,
+    "seen": 1795963000.531394,
+    "ast_hash": "408baeffc7481d008b1803062019e816",
+    "semantic_hash": "408baeffc7481d008b1803062019e816"
   },
   ".agents/backend mem/cloudinary.md": {
-    "mtime": 1792701744.8971498,
-    "seen": 1795811752.0819488,
-    "ast_hash": "a8d6bb7a9d033f5aed9c2708e9d94c50",
-    "semantic_hash": "a8d6bb7a9d033f5aed9c2708e9d94c50"
+    "mtime": 1794065582.2103333,
+    "seen": 1795963000.5313954,
+    "ast_hash": "7ff379d87e1d8e8f39c3b798b3c0a041",
+    "semantic_hash": "7ff379d87e1d8e8f39c3b798b3c0a041"
   },
   ".agents/backend mem/skills.md": {
     "mtime": 1792837147.0357614,
@@ -744,10 +732,10 @@
     "semantic_hash": "ab82904acd13aadc0fb84c3dd6dfb6cf"
   },
   ".agents/context.md": {
-    "mtime": 1792938457.047255,
-    "seen": 1795811752.0819523,
-    "ast_hash": "91ef9d7df33e5ce7dc902957abf3c930",
-    "semantic_hash": "91ef9d7df33e5ce7dc902957abf3c930"
+    "mtime": 1795962807.7581117,
+    "seen": 1795963000.531426,
+    "ast_hash": "4553fd8461cf5364932dfac97db0ba9e",
+    "semantic_hash": "4553fd8461cf5364932dfac97db0ba9e"
   },
   ".agents/lastprompt.md": {
     "mtime": 1792961900.3977926,
@@ -762,10 +750,10 @@
     "semantic_hash": "2549045ae07bd33b4bc6de3c29d1156d"
   },
   ".agents/skills.md": {
-    "mtime": 1792837163.0538654,
-    "seen": 1795811752.0819569,
-    "ast_hash": "ab82904acd13aadc0fb84c3dd6dfb6cf",
-    "semantic_hash": "ab82904acd13aadc0fb84c3dd6dfb6cf"
+    "mtime": 1795962773.3579535,
+    "seen": 1795963000.5314734,
+    "ast_hash": "e56cea0461dd9ea6ede048b7c11e7c76",
+    "semantic_hash": "e56cea0461dd9ea6ede048b7c11e7c76"
   },
   ".agents/skills/backend-patterns.md": {
     "mtime": 1790787494.0489419,
@@ -1062,10 +1050,10 @@
     "semantic_hash": "97ada17e2845805de396ecfa63b550be"
   },
   "agents.md": {
-    "mtime": 1792123170.776504,
-    "seen": 1795811752.0820248,
-    "ast_hash": "fbf9eb4bb3c2e52ab620af1fb30ea558",
-    "semantic_hash": "fbf9eb4bb3c2e52ab620af1fb30ea558"
+    "mtime": 1795962771.1439435,
+    "seen": 1795963000.5328739,
+    "ast_hash": "c18b8030e712a3bd11989c35325fd004",
+    "semantic_hash": "c18b8030e712a3bd11989c35325fd004"
   },
   "web/AGENTS.md": {
     "mtime": 1791139863.123447,
@@ -1084,5 +1072,23 @@
     "seen": 1795811752.0820296,
     "ast_hash": "6812329732328122acbbda6f19247ebc",
     "semantic_hash": "6812329732328122acbbda6f19247ebc"
+  },
+  ".agents/backend mem/API_HANDOFF.md": {
+    "mtime": 1795811586.1257305,
+    "seen": 1795963000.5313873,
+    "ast_hash": "edecbe27a286b7ff51897b0f0d3d310c",
+    "semantic_hash": "edecbe27a286b7ff51897b0f0d3d310c"
+  },
+  ".agents/backend mem/api_working.md": {
+    "mtime": 1794165545.8898497,
+    "seen": 1795963000.5313897,
+    "ast_hash": "139ab1ad5c3cca15c2bdf1ffa7c7ad99",
+    "semantic_hash": "139ab1ad5c3cca15c2bdf1ffa7c7ad99"
+  },
+  ".agents/backend mem/context.md": {
+    "mtime": 1794065582.2104235,
+    "seen": 1795963000.5313964,
+    "ast_hash": "0ecf27baa6572a3d41139cd697635792",
+    "semantic_hash": "0ecf27baa6572a3d41139cd697635792"
   }
 }
