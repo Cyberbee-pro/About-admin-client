@@ -14,6 +14,7 @@ import {
   validateProjectForm,
   extractUniqueCategories,
   hasProject3DModel,
+  buildThreeDModelUpdatePayload,
   parseDateInput,
   MAX_FILE_SIZE_BYTES,
 } from "@/app/admin/projects/utils";
@@ -158,6 +159,28 @@ describe("Projects Admin Utilities (UTC Dates, Slug, Validation)", () => {
     assert.deepStrictEqual(
       extractUniqueCategories([{ category: "Web" } as Project, { category: "ai" } as Project, { category: "web" } as Project]),
       ["ai", "web"]
+    );
+  });
+
+  test("buildThreeDModelUpdatePayload preserves existing fileUrl alongside radians rotation and exploded flag", () => {
+    assert.strictEqual(
+      buildThreeDModelUpdatePayload(null, {
+        initialRotation: [0, 1.57, 0],
+        enableExplodedView: true,
+      }),
+      undefined
+    );
+
+    assert.deepStrictEqual(
+      buildThreeDModelUpdatePayload(" https://res.cloudinary.com/demo/raw/upload/model_1 ", {
+        initialRotation: [0.25, 1.57, 0],
+        enableExplodedView: true,
+      }),
+      {
+        fileUrl: "https://res.cloudinary.com/demo/raw/upload/model_1",
+        initialRotation: [0.25, 1.57, 0],
+        enableExplodedView: true,
+      }
     );
   });
 });

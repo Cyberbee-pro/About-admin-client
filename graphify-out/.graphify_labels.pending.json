@@ -1,12 +1,13 @@
 {
   "1": "types.ts",
-  "4": "react",
+  "4": "EditExperienceDrawer.tsx",
   "8": "apiClient",
-  "57": "certificates/page.tsx",
+  "31": "projectService.ts",
+  "57": "react",
   "58": "contracts.ts",
   "59": "projects/utils.ts",
-  "60": "experienceService.ts",
+  "60": "configService.ts",
   "61": "PatternWaves.tsx",
-  "62": "achievementService.ts",
-  "63": "ApiClientError"
+  "62": "LoginClient.tsx",
+  "63": "certificateService.ts"
 }

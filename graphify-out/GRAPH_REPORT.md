@@ -1,17 +1,17 @@
 # Graph Report - About-client  (2026-11-30)
 
 ## Corpus Check
-- 187 files · ~186,899 words
+- 187 files · ~187,035 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: .css 5, .ico 2, .example 1)
 
 ## Summary
-- 985 nodes · 2231 edges · 64 communities (46 shown, 18 thin omitted)
+- 987 nodes · 2234 edges · 64 communities (47 shown, 17 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 96 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4fb15bc1`
+- Built from commit: `d899fd98`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,7 +20,7 @@
 - types.ts
 - Admin Config & Overview UI
 - Error Pages & Routing
-- react
+- EditExperienceDrawer.tsx
 - Next.js Cache Adoption Skills
 - Backend API Handoff Specs
 - Backend & Cloud Security Skills
@@ -47,7 +47,7 @@
 - About-client Monorepo Layout
 - People Model & Client Sync Gaps
 - Tailwind CSS v4 Kit
-- ESLint Next Configuration
+- projectService.ts
 - NPM Build & Test Scripts
 - Audit Logging & LogEntry DB
 - TDD Workflow & Coverage Gate
@@ -73,25 +73,25 @@
 - Certificates Design Route
 - Experiences Design Route
 - Kotlin Generic Envelopes
-- certificates/page.tsx
+- react
 - contracts.ts
 - projects/utils.ts
-- experienceService.ts
+- configService.ts
 - PatternWaves.tsx
-- achievementService.ts
-- ApiClientError
+- LoginClient.tsx
+- certificateService.ts
 
 ## God Nodes (most connected - your core abstractions)
 1. `apiClient()` - 64 edges
 2. `react` - 53 edges
 3. `next` - 41 edges
 4. `Skill` - 22 edges
-5. `ascii-reveal` - 19 edges
-6. `WeightSelect()` - 19 edges
-7. `SkillsAndAchievementsPage()` - 19 edges
+5. `WeightSelect()` - 19 edges
+6. `SkillsAndAchievementsPage()` - 19 edges
+7. `ascii-reveal` - 19 edges
 8. `AdminConfigPage()` - 17 edges
 9. `compilerOptions` - 16 edges
-10. `ExperiencesPage()` - 14 edges
+10. `toEnvErrorResponse()` - 14 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Core Development Rules & Architectural Mandates` --semantically_similar_to--> `About-client Engineering Constraints & Rules`  [INFERRED] [semantically similar]
@@ -129,27 +129,27 @@
 - **Backend, Application & Cloud Infrastructure Security Stack** — agents_skills_backend_patterns_skill, agents_skills_bettercode_security_review_skill, agents_skills_bettercode_cloud_infrastructure_security_skill_skill [INFERRED 0.95]
 - **Skill Resource Cross-Platform Contract** — agents_skills_data_model, agents_skills_ts_interfaces, agents_skills_kotlin_dto, agents_backend_mem_architecture_spec_skill_model [INFERRED 0.95]
 
-## Communities (64 total, 18 thin omitted)
+## Communities (64 total, 17 thin omitted)
 
 ### Community 0 - "Auth, Proxy & Core Config"
 Cohesion: 0.06
 Nodes (62): next, nextConfig, DELETE(), dynamic, GET(), handleAdminProxy(), PATCH(), POST() (+54 more)
 
 ### Community 1 - "types.ts"
-Cohesion: 0.11
-Nodes (25): buildQueryString(), RequestOptions, uploadResume, LogFilterParams, ServiceAuthOption, getSkillById(), ApiErrorResponse, ApiListResponse (+17 more)
+Cohesion: 0.13
+Nodes (22): RequestOptions, createSkill(), deleteSkill(), getSkillById(), updateSkill(), ApiErrorResponse, ApiListResponse, ApiResponse (+14 more)
 
 ### Community 2 - "Admin Config & Overview UI"
 Cohesion: 0.06
-Nodes (55): ascii-reveal, ConfigAvatarCard(), ConfigAvatarCardProps, ConfigPfpCard, ConfigInput(), ConfigInputProps, ValidationResult, ConfigResumeCard() (+47 more)
+Nodes (54): ascii-reveal, ConfigAvatarCard(), ConfigAvatarCardProps, ConfigPfpCard, ConfigInput(), ConfigInputProps, ValidationResult, ConfigResumeCard() (+46 more)
 
 ### Community 3 - "Error Pages & Routing"
-Cohesion: 0.07
-Nodes (40): react-dom, react-dom@19.2.8, ErrorCodePage(), ErrorPageProps, generateMetadata(), generateStaticParams(), ErrorBoundary(), GlobalError() (+32 more)
+Cohesion: 0.09
+Nodes (30): react-dom, react-dom@19.2.8, ErrorCodePage(), ErrorPageProps, generateMetadata(), generateStaticParams(), ErrorBoundary(), GlobalError() (+22 more)
 
-### Community 4 - "react"
-Cohesion: 0.10
-Nodes (53): react, UploadTabKey, AddExperienceForm(), AddExperienceFormProps, AddExperienceSubmitPayload, EditExperienceDrawer(), EditExperienceDrawerContent(), EditExperienceDrawerContentProps (+45 more)
+### Community 4 - "EditExperienceDrawer.tsx"
+Cohesion: 0.15
+Nodes (33): UploadTabKey, AddExperienceForm(), AddExperienceFormProps, AddExperienceSubmitPayload, EditExperienceDrawer(), EditExperienceDrawerContent(), EditExperienceDrawerContentProps, EditExperienceDrawerProps (+25 more)
 
 ### Community 5 - "Next.js Cache Adoption Skills"
 Cohesion: 0.06
@@ -164,16 +164,16 @@ Cohesion: 0.06
 Nodes (36): Database Optimization (N+1 Prevention & PL/pgSQL Transactions), Background JobQueue & Structured JSON Logger, Shared-Store Rate Limiting, Backend Patterns Skill, CI/CD OIDC Auth, Secret Scanning & Supply Chain Security, Cloud Secrets Manager & Automatic Rotation, Cloudflare Workers Security Headers & WAF Rules, IAM Principle of Least Privilege & MFA (+28 more)
 
 ### Community 8 - "apiClient"
-Cohesion: 0.11
-Nodes (39): apiClient(), getLogs(), createPerson(), deletePerson(), getPeople(), getPersonById(), updatePerson(), addProjectGallery() (+31 more)
+Cohesion: 0.13
+Nodes (25): apiClient(), ApiClientError, buildQueryString(), getExperienceById(), createPerson(), deletePerson(), getPeople(), getPersonById() (+17 more)
 
 ### Community 9 - "Design System & WebGL Shaders"
 Cohesion: 0.09
 Nodes (25): <AsciiReveal />, ascii-reveal Skill Guide, <AsciiSkeleton />, Next.js App Layout (web/), <PatternWaves /> WebGL2 Component, PatternWaves GLSL 300 ES Shaders (field, ripple, mark), <PixelBlast /> Three.js Bayer-Dither Component, PixelBlast Touch Texture & Liquid Effect (+17 more)
 
 ### Community 10 - "Frontend Dev Dependencies"
-Cohesion: 0.13
-Nodes (20): tailwindcss, @tailwindcss/postcss, tsx, @types/node, @types/react, @types/react-dom, @types/three, typescript (+12 more)
+Cohesion: 0.11
+Nodes (25): eslint, eslint-config-next, tailwindcss, @tailwindcss/postcss, tsx, @types/node, @types/react, @types/react-dom (+17 more)
 
 ### Community 11 - "Admin SideDrawer Animation"
 Cohesion: 0.16
@@ -189,7 +189,7 @@ Nodes (13): Cooperative Cancellation & try/finally Cleanup, coroutineScope & asy
 
 ### Community 14 - "Frontend Runtime Dependencies"
 Cohesion: 0.14
-Nodes (14): gsap, motion, ogl, pdfjs-dist, @react-pdf-viewer/core, dependencies, ascii-reveal@github:quanhoangindex/ascii-reveal, gsap@^3.15.0 (+6 more)
+Nodes (14): gsap, @hugeicons/core-free-icons, motion, pdfjs-dist, @react-pdf-viewer/core, dependencies, ascii-reveal@github:quanhoangindex/ascii-reveal, gsap@^3.15.0 (+6 more)
 
 ### Community 15 - "Backend Models & Gallery Rules"
 Cohesion: 0.21
@@ -208,8 +208,8 @@ Cohesion: 0.17
 Nodes (12): Idiomatic Collection Operations, Property & Interface Delegation (by), Type-Safe DSL Builders (@DslMarker), Error Handling (Result, runCatching, require, check), Expression Bodies & Exhaustive when, Extension Functions, Immutability, Data Classes & @JvmInline Value Classes, Null Safety & Elvis Operator (+4 more)
 
 ### Community 19 - "SlideCommit & Motion UI"
-Cohesion: 0.20
-Nodes (13): @hugeicons/core-free-icons, @hugeicons/react, @hugeicons/core-free-icons@^4.3.5, @hugeicons/react@^1.1.10, clamp(), EASE_OUT, finePointer(), onColor() (+5 more)
+Cohesion: 0.24
+Nodes (11): @hugeicons/react, @hugeicons/react@^1.1.10, clamp(), EASE_OUT, finePointer(), onColor(), SHAKE, SlideCommit() (+3 more)
 
 ### Community 20 - "PixelBlast Three.js Shader"
 Cohesion: 0.21
@@ -255,9 +255,9 @@ Nodes (6): about-core API Endpoints Specification, Person Mongoose Model (Person
 Cohesion: 0.33
 Nodes (6): Tailwind CSS Kit README, Tailwind Component Library Patterns, Tailwind Configuration Guide, Tailwind Utility Patterns, Tailwind v4 CSS-First @theme & OKLCH Configuration, Tailwind CSS v4 Development Guidelines
 
-### Community 31 - "ESLint Next Configuration"
-Cohesion: 0.33
-Nodes (5): eslint, eslint-config-next, eslintConfig, eslint@^9, eslint-config-next@16.3.8
+### Community 31 - "projectService.ts"
+Cohesion: 0.13
+Nodes (21): AddGalleryInput, AdminProjectListQuery, buildProjectFormData(), buildUpdateGalleryBody(), createProject(), JSON_PROJECT_FIELDS, JSON_VERSION_FIELDS, ProjectListQuery (+13 more)
 
 ### Community 32 - "NPM Build & Test Scripts"
 Cohesion: 0.33
@@ -291,49 +291,53 @@ Nodes (3): Certificates API Endpoints (/api/v1/certificates), ICertificate TypeS
 Cohesion: 0.67
 Nodes (3): Redis Cache-Aside Pattern (CachedMarketRepository), Repository Pattern (MarketRepository & Supabase), Service Layer Pattern (MarketService)
 
-### Community 57 - "certificates/page.tsx"
-Cohesion: 0.12
-Nodes (32): AddCertificateForm(), AddCertificateFormProps, prepareCertificateData(), scrollFieldIntoViewAndFocus(), validateCertificateForm(), CertificatesGrid(), CertificatesGridProps, CertificateUploadBox() (+24 more)
+### Community 57 - "react"
+Cohesion: 0.09
+Nodes (53): react, AddCertificateForm(), AddCertificateFormProps, prepareCertificateData(), scrollFieldIntoViewAndFocus(), validateCertificateForm(), CertificatesGrid(), CertificatesGridProps (+45 more)
 
 ### Community 58 - "contracts.ts"
-Cohesion: 0.11
-Nodes (30): AddProjectFormProps, EditProjectDrawerProps, EditVersionSubViewProps, HostForkControlsProps, Large3DViewerModalProps, MediaPaneMode, ModelViewerMode, ModelViewerProps (+22 more)
+Cohesion: 0.14
+Nodes (25): AddProjectFormProps, EditProjectDrawerProps, EditVersionSubViewProps, HostForkControlsProps, Large3DViewerModalProps, MediaPaneMode, ModelViewerMode, ModelViewerProps (+17 more)
 
 ### Community 59 - "projects/utils.ts"
 Cohesion: 0.10
-Nodes (27): ALLOWED_IMAGE_MIME_TYPES, ALLOWED_VIDEO_MIME_TYPES, deriveFilenameFromUrl(), deriveProjectSlug(), extractUniqueCategories(), formatProjectDate(), formatProjectDateRange(), GALLERY_TAG_REGEX (+19 more)
+Nodes (28): ALLOWED_IMAGE_MIME_TYPES, ALLOWED_VIDEO_MIME_TYPES, buildThreeDModelUpdatePayload(), deriveFilenameFromUrl(), deriveProjectSlug(), extractUniqueCategories(), formatProjectDate(), formatProjectDateRange() (+20 more)
 
-### Community 60 - "experienceService.ts"
-Cohesion: 0.28
-Nodes (11): ExperiencesPage(), addExperiencePosition(), createExperience(), deleteExperience(), getExperienceById(), getExperiences(), updateExperience(), CreateExperienceInput (+3 more)
+### Community 60 - "configService.ts"
+Cohesion: 0.17
+Nodes (13): updateConfig(), uploadResume, uploadResumeFile(), getLogs(), LogFilterParams, deleteProject(), getCategories(), getProjectBySlug() (+5 more)
 
 ### Community 61 - "PatternWaves.tsx"
-Cohesion: 0.22
-Nodes (12): PatternWaves, buildAtlas(), clamp(), emptySubscribe(), FADES, luminance(), parseColor(), PATTERNS (+4 more)
+Cohesion: 0.20
+Nodes (13): ogl, ogl@^1.0.11, buildAtlas(), clamp(), emptySubscribe(), FADES, luminance(), parseColor() (+5 more)
 
-### Community 62 - "achievementService.ts"
-Cohesion: 0.36
-Nodes (7): createAchievement(), deleteAchievement(), getAchievementById(), getAchievements(), updateAchievement(), CreateAchievementInput, UpdateAchievementInput
+### Community 62 - "LoginClient.tsx"
+Cohesion: 0.26
+Nodes (10): LoginClient(), LoginClientProps, PatternWaves, PixelBlast, SlideCommit, TargetCursor, BUBBLES, LiquidButton() (+2 more)
+
+### Community 63 - "certificateService.ts"
+Cohesion: 0.31
+Nodes (8): createCertificate(), deleteCertificate(), getCertificateById(), getCertificates(), updateCertificate(), CertificateFiles, CreateCertificateInput, UpdateCertificateInput
 
 ## Knowledge Gaps
 - **153 isolated node(s):** `Cooperative Cancellation & try/finally Cleanup`, `coroutineScope & async Parallel Decomposition`, `Coroutine Dispatchers (Default, IO, Main)`, `SharedFlow for One-Time Events`, `StateFlow & SharingStarted.WhileSubscribed` (+148 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 296 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **18 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 297 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `next` connect `Auth, Proxy & Core Config` to `Admin Config & Overview UI`, `Error Pages & Routing`, `react`, `Frontend Dev Dependencies`, `Frontend Runtime Dependencies`, `certificates/page.tsx`?**
+- **Why does `next` connect `Auth, Proxy & Core Config` to `Admin Config & Overview UI`, `Error Pages & Routing`, `EditExperienceDrawer.tsx`, `Frontend Dev Dependencies`, `Frontend Runtime Dependencies`, `react`, `LoginClient.tsx`?**
   _High betweenness centrality (0.088) - this node is a cross-community bridge._
 - **What connects `Cooperative Cancellation & try/finally Cleanup`, `coroutineScope & async Parallel Decomposition`, `Coroutine Dispatchers (Default, IO, Main)` to the rest of the system?**
   _153 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Auth, Proxy & Core Config` be split into smaller, more focused modules?**
-  _Cohesion score 0.06135531135531135 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `react` to `Admin Config & Overview UI`, `Error Pages & Routing`, `Frontend Dev Dependencies`, `Admin SideDrawer Animation`, `Frontend Runtime Dependencies`, `SlideCommit & Motion UI`, `PixelBlast Three.js Shader`, `certificates/page.tsx`, `PatternWaves.tsx`?**
+  _Cohesion score 0.0605570530098832 - nodes in this community are weakly interconnected._
+- **Why does `react` connect `react` to `Auth, Proxy & Core Config`, `Admin Config & Overview UI`, `Error Pages & Routing`, `EditExperienceDrawer.tsx`, `Frontend Dev Dependencies`, `Admin SideDrawer Animation`, `Frontend Runtime Dependencies`, `SlideCommit & Motion UI`, `PixelBlast Three.js Shader`, `PatternWaves.tsx`, `LoginClient.tsx`?**
   _High betweenness centrality (0.082) - this node is a cross-community bridge._
 - **Should `types.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.11290322580645161 - nodes in this community are weakly interconnected._
-- **Why does `apiClient()` connect `apiClient` to `Auth, Proxy & Core Config`, `types.ts`, `Admin Config & Overview UI`, `react`, `certificates/page.tsx`, `experienceService.ts`, `achievementService.ts`, `ApiClientError`?**
+  _Cohesion score 0.13227513227513227 - nodes in this community are weakly interconnected._
+- **Why does `apiClient()` connect `apiClient` to `Auth, Proxy & Core Config`, `types.ts`, `Admin Config & Overview UI`, `EditExperienceDrawer.tsx`, `projectService.ts`, `react`, `configService.ts`, `certificateService.ts`?**
   _High betweenness centrality (0.018) - this node is a cross-community bridge._
 - **Should `Admin Config & Overview UI` be split into smaller, more focused modules?**
-  _Cohesion score 0.061754385964912284 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.062456140350877196 - nodes in this community are weakly interconnected._

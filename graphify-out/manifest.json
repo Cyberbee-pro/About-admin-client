@@ -1098,9 +1098,9 @@
     "semantic_hash": ""
   },
   "web/src/app/admin/projects/utils.ts": {
-    "mtime": 1796051094.8251848,
-    "seen": 1796051189.2766864,
-    "ast_hash": "1c83976146f0725259165feacb8470e5",
+    "mtime": 1796055236.8768656,
+    "seen": 1796055285.6249568,
+    "ast_hash": "76ebe12f7fb17229686e2e37d7a245db",
     "semantic_hash": ""
   },
   "web/src/lib/api/peopleService.ts": {
@@ -1116,9 +1116,9 @@
     "semantic_hash": ""
   },
   "web/tests/lib/projects-utils.test.ts": {
-    "mtime": 1796051103.1951842,
-    "seen": 1796051189.2767987,
-    "ast_hash": "69d08296b48bbba556c00cef761c3e3f",
+    "mtime": 1796055263.434149,
+    "seen": 1796055285.6250787,
+    "ast_hash": "5ed2365a3af31cb8b08775a3082f5fe5",
     "semantic_hash": ""
   },
   ".agents/skills/designs/Pages/certificates/Cert 1.png": {

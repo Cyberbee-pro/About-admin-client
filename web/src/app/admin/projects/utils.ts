@@ -386,3 +386,24 @@ export function hasProject3DModel(project: Project): boolean {
 export function getSafeGallery(gallery?: GalleryImage[] | null): GalleryImage[] {
   return Array.isArray(gallery) ? gallery : [];
 }
+
+/**
+ * Builds the `threeDModel` payload for project `PUT` when updating settings without uploading
+ * a new `.glb` file. Preserves `fileUrl` because `about-core` replaces the entire `threeDModel`
+ * subdocument in `findByIdAndUpdate` rather than merging fields.
+ */
+export function buildThreeDModelUpdatePayload(
+  existingFileUrl: string | null | undefined,
+  settings: {
+    initialRotation: [number, number, number];
+    enableExplodedView: boolean;
+  }
+): { fileUrl: string; initialRotation: [number, number, number]; enableExplodedView: boolean } | undefined {
+  const trimmedUrl = existingFileUrl?.trim();
+  if (!trimmedUrl) return undefined;
+  return {
+    fileUrl: trimmedUrl,
+    initialRotation: settings.initialRotation,
+    enableExplodedView: settings.enableExplodedView,
+  };
+}

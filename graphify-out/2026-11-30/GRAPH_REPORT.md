@@ -1,25 +1,30 @@
-# Graph Report - About-client  (2026-11-29)
+# Graph Report - About-client  (2026-11-30)
 
 ## Corpus Check
-- 240 files · ~180,963 words
+- 187 files · ~186,899 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 9 file(s) not represented in the graph (top: .css 5, .ico 2, .example 1)
 
 ## Summary
-- 895 nodes · 2001 edges · 57 communities (40 shown, 17 thin omitted)
-- Extraction: 95% EXTRACTED · 5% INFERRED · 0% AMBIGUOUS · INFERRED: 96 edges (avg confidence: 0.89)
+- 985 nodes · 2231 edges · 64 communities (46 shown, 18 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 96 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
+
+## Graph Freshness
+- Built from commit: `4fb15bc1`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Auth, Proxy & Core Config
-- API Client & Service Layer
+- types.ts
 - Admin Config & Overview UI
 - Error Pages & Routing
-- Certificates & Skills Admin
+- react
 - Next.js Cache Adoption Skills
 - Backend API Handoff Specs
 - Backend & Cloud Security Skills
-- Experiences Admin & Uploads
+- apiClient
 - Design System & WebGL Shaders
 - Frontend Dev Dependencies
 - Admin SideDrawer Animation
@@ -68,15 +73,22 @@
 - Certificates Design Route
 - Experiences Design Route
 - Kotlin Generic Envelopes
+- certificates/page.tsx
+- contracts.ts
+- projects/utils.ts
+- experienceService.ts
+- PatternWaves.tsx
+- achievementService.ts
+- ApiClientError
 
 ## God Nodes (most connected - your core abstractions)
-1. `react` - 53 edges
-2. `apiClient()` - 47 edges
+1. `apiClient()` - 64 edges
+2. `react` - 53 edges
 3. `next` - 41 edges
-4. `ascii-reveal` - 19 edges
-5. `WeightSelect()` - 19 edges
-6. `SkillsAndAchievementsPage()` - 19 edges
-7. `Skill` - 19 edges
+4. `Skill` - 22 edges
+5. `ascii-reveal` - 19 edges
+6. `WeightSelect()` - 19 edges
+7. `SkillsAndAchievementsPage()` - 19 edges
 8. `AdminConfigPage()` - 17 edges
 9. `compilerOptions` - 16 edges
 10. `ExperiencesPage()` - 14 edges
@@ -84,60 +96,60 @@
 ## Surprising Connections (you probably didn't know these)
 - `Core Development Rules & Architectural Mandates` --semantically_similar_to--> `About-client Engineering Constraints & Rules`  [INFERRED] [semantically similar]
   agents.md → .agents/context.md
-- `Next.js Agent Rules Notice (web/AGENTS.md)` --conceptually_related_to--> `web Next.js Admin Portal`  [INFERRED]
-  web/AGENTS.md → .agents/architecture.md
 - `Kotlin Project & ProjectVersion DTOs` --implements--> `Project Mongoose Model (Project.ts)`  [INFERRED]
   web/src/lib/api/KOTLIN_CONTRACT.md → .agents/backend mem/architecture-spec.md
-- `web Next.js Application README` --conceptually_related_to--> `web Next.js Admin Portal`  [INFERRED]
-  web/README.md → .agents/architecture.md
-- `Kotlin Client DTO Mapping Contract` --semantically_similar_to--> `Skill Kotlin Android DTO`  [EXTRACTED] [semantically similar]
-  web/src/lib/api/KOTLIN_CONTRACT.md → .agents/backend mem/skills.md
+- `Next.js Agent Rules Notice (web/AGENTS.md)` --conceptually_related_to--> `web Next.js Admin Portal`  [INFERRED]
+  web/AGENTS.md → .agents/architecture.md
+- `Structured Concurrency` --semantically_similar_to--> `Structured Concurrency, Flow & NonCancellable Cleanup`  [INFERRED] [semantically similar]
+  .agents/skills/kotlin/kotlin-coroutines-flows.md → .agents/skills/kotlin/kotlin-patterns.md
+- `Kotlin Certificate & Achievement DTOs` --implements--> `Achievement Mongoose Model (Achievement.ts)`  [INFERRED]
+  web/src/lib/api/KOTLIN_CONTRACT.md → .agents/backend mem/architecture-spec.md
 
 ## Import Cycles
 - None detected.
 
 ## Hyperedges (group relationships)
-- **Experiences Admin Page Specification Sources** — _agents_lastprompt_doc, web_agents_doc, agents_doc, agents_backend_mem_architecture_spec_doc, agents_backend_mem_cloudinary_doc [EXTRACTED 1.00]
-- **Backend, Application & Cloud Infrastructure Security Stack** — agents_skills_backend_patterns_skill, agents_skills_bettercode_security_review_skill, agents_skills_bettercode_cloud_infrastructure_security_skill_skill [INFERRED 0.95]
-- **Pre-Ship Core Web Vitals, QA & Search Readiness Triad** — agents_skills_benchmark_skill, agents_skills_browserqa_skill, agents_skills_seo_skill [INFERRED 0.85]
-- **ECC Code Quality, TDD & Verification Gate Ecosystem** — agents_skills_bettercode_code_standards_skill, agents_skills_bettercode_codehealth_skill, agents_skills_bettercode_plankton_code_quality_skill, agents_skills_bettercode_tdd_workflow_skill, agents_skills_bettercode_verification_loop_skill [EXTRACTED 1.00]
-- **Tailwind CSS v4 Skill Kit Documentation** — agents_skills_blencorp_claude_code_kit_main_cli_kits_tailwindcss_readme_tailwind_kit, agents_skills_blencorp_claude_code_kit_main_cli_kits_tailwindcss_skills_tailwindcss_skill_tailwindcss_v4_guidelines, agents_skills_blencorp_claude_code_kit_main_cli_kits_tailwindcss_skills_tailwindcss_resources_component_library_doc, agents_skills_blencorp_claude_code_kit_main_cli_kits_tailwindcss_skills_tailwindcss_resources_configuration_doc, agents_skills_blencorp_claude_code_kit_main_cli_kits_tailwindcss_skills_tailwindcss_resources_utility_patterns_doc [EXTRACTED 1.00]
-- **Design Fidelity System & Imported UI Effect Components** — agents_skills_designs_index_design_index, agents_skills_designs_design_fidelity_mandate, agents_skills_designs_ascii_reveal_skill_ascii_reveal_guide, agents_skills_designs_imported_components_pattern_waves_component, agents_skills_designs_imported_components_pixel_blast_component, agents_skills_designs_imported_components_slide_commit_component, agents_skills_designs_imported_components_target_cursor_component [EXTRACTED 1.00]
-- **Structured Concurrency & Reactive Flow Architecture** — agents_skills_kotlin_kotlin_coroutines_flows_structured_concurrency, agents_skills_kotlin_kotlin_coroutines_flows_coroutine_scope_async, agents_skills_kotlin_kotlin_coroutines_flows_supervisor_scope, agents_skills_kotlin_kotlin_coroutines_flows_flow_patterns, agents_skills_kotlin_kotlin_coroutines_flows_state_flow, agents_skills_kotlin_kotlin_coroutines_flows_shared_flow, agents_skills_kotlin_kotlin_coroutines_flows_cooperative_cancellation [EXTRACTED 1.00]
-- **Ktor + Exposed + Koin Backend Architecture** — agents_skills_kotlin_kotlin_ktor_patterns_application_module, agents_skills_kotlin_kotlin_ktor_patterns_koin_di, agents_skills_kotlin_kotlin_ktor_patterns_routing_dsl, agents_skills_kotlin_kotlin_exposed_patterns_repository_pattern, agents_skills_kotlin_kotlin_exposed_patterns_hikaricp, agents_skills_kotlin_kotlin_exposed_patterns_new_suspended_transaction [INFERRED 0.85]
-- **Kotlin Testing Stack (Kotest + MockK + Coroutines Test + Kover)** — agents_skills_kotlin_kotlin_testing_kotest_specs, agents_skills_kotlin_kotlin_testing_kotest_matchers, agents_skills_kotlin_kotlin_testing_mockk, agents_skills_kotlin_kotlin_testing_coroutine_testing, agents_skills_kotlin_kotlin_testing_kover_coverage [EXTRACTED 1.00]
-- **React & Next.js Engineering Guidelines** — agents_skills_next_nextjs_turbopack_guide, agents_skills_react_js_react_patterns_guide, agents_skills_react_js_react_performance_guide, agents_skills_react_js_react_testing_guide [EXTRACTED 1.00]
+- **About-client Agent Orchestration & Security Mandates** — agents_doc, agents_context_doc, agents_core_mandates, agents_context_two_factor_auth, agents_context_zero_fallback_env [EXTRACTED 1.00]
+- **about-core Backend Specification & Media Pipeline** — agents_backend_mem_architecture_spec_doc, agents_backend_mem_backend_working_doc, agents_backend_mem_cloudinary_doc, agents_backend_mem_context_doc [EXTRACTED 1.00]
 - **Cache Components Adoption & Static-Shell Optimization Suite** — agents_skills_vercel_nextjs_canary_skills_next_cache_components_adoption_skill_doc, agents_skills_vercel_nextjs_canary_skills_next_cache_components_optimizer_skill_doc, agents_skills_vercel_nextjs_canary_skills_next_dev_loop_skill_doc, agents_skills_vercel_nextjs_canary_skills_next_cache_components_optimizer_reference_patterns_doc, agents_skills_vercel_nextjs_canary_skills_next_cache_components_optimizer_reference_real_app_patterns_doc [EXTRACTED 1.00]
+- **Design Fidelity System & Imported UI Effect Components** — agents_skills_designs_index_design_index, agents_skills_designs_design_fidelity_mandate, agents_skills_designs_ascii_reveal_skill_ascii_reveal_guide, agents_skills_designs_imported_components_pattern_waves_component, agents_skills_designs_imported_components_pixel_blast_component, agents_skills_designs_imported_components_slide_commit_component, agents_skills_designs_imported_components_target_cursor_component [EXTRACTED 1.00]
+- **ECC Code Quality, TDD & Verification Gate Ecosystem** — agents_skills_bettercode_code_standards_skill, agents_skills_bettercode_codehealth_skill, agents_skills_bettercode_plankton_code_quality_skill, agents_skills_bettercode_tdd_workflow_skill, agents_skills_bettercode_verification_loop_skill [EXTRACTED 1.00]
+- **Experiences Admin Page Specification Sources** — _agents_lastprompt_doc, web_agents_doc, agents_doc, agents_backend_mem_architecture_spec_doc, agents_backend_mem_cloudinary_doc [EXTRACTED 1.00]
 - **Production instant() Rig & RED-to-GREEN Verification System** — agents_skills_vercel_nextjs_canary_skills_next_cache_components_optimizer_skill_instant_playwright, agents_skills_vercel_nextjs_canary_skills_next_cache_components_optimizer_skill_expose_testing_api, agents_skills_vercel_nextjs_canary_skills_next_cache_components_optimizer_rig_template_instant_nav_rig, agents_skills_vercel_nextjs_canary_skills_next_cache_components_optimizer_test_template_nav_variants, agents_skills_vercel_nextjs_canary_skills_next_cache_components_optimizer_reference_red_test_robustness_doc, agents_skills_vercel_nextjs_canary_skills_next_partial_prefetching_optimizer_reference_red_test_robustness_doc [EXTRACTED 1.00]
+- **Structured Concurrency & Reactive Flow Architecture** — agents_skills_kotlin_kotlin_coroutines_flows_structured_concurrency, agents_skills_kotlin_kotlin_coroutines_flows_coroutine_scope_async, agents_skills_kotlin_kotlin_coroutines_flows_supervisor_scope, agents_skills_kotlin_kotlin_coroutines_flows_flow_patterns, agents_skills_kotlin_kotlin_coroutines_flows_state_flow, agents_skills_kotlin_kotlin_coroutines_flows_shared_flow, agents_skills_kotlin_kotlin_coroutines_flows_cooperative_cancellation [EXTRACTED 1.00]
+- **Kotlin Testing Stack (Kotest + MockK + Coroutines Test + Kover)** — agents_skills_kotlin_kotlin_testing_kotest_specs, agents_skills_kotlin_kotlin_testing_kotest_matchers, agents_skills_kotlin_kotlin_testing_mockk, agents_skills_kotlin_kotlin_testing_coroutine_testing, agents_skills_kotlin_kotlin_testing_kover_coverage [EXTRACTED 1.00]
+- **Multipart Cloudinary Upload & Failure Rollback Pipeline** — agents_backend_mem_api_handoff_cloudinary_upload_mapping, agents_backend_mem_api_working_process_experience_uploads, agents_backend_mem_api_working_process_media_uploads, agents_backend_mem_api_working_cloudinary_rollback_safeguards, agents_backend_mem_api_working_isvalidhttpurl [EXTRACTED 1.00]
 - **Partial Prefetching Adoption & Per-Link Optimization Suite** — agents_skills_vercel_nextjs_canary_skills_next_partial_prefetching_adoption_skill_doc, agents_skills_vercel_nextjs_canary_skills_next_partial_prefetching_optimizer_skill_doc, agents_skills_vercel_nextjs_canary_skills_next_partial_prefetching_adoption_skill_partial_prefetching_flag, agents_skills_vercel_nextjs_canary_skills_next_partial_prefetching_optimizer_skill_prefetch_contract, agents_skills_vercel_nextjs_canary_skills_next_partial_prefetching_optimizer_skill_prefetch_navigation_apis [EXTRACTED 1.00]
 - **Portfolio Project, Version, Gallery, People, and Skill Relational Ecosystem** — agents_backend_mem_api_working_project_model, agents_backend_mem_api_working_person_model, agents_backend_mem_api_working_skill_model, agents_backend_mem_api_handoff_projects_endpoints, agents_backend_mem_api_handoff_versions_endpoints, agents_backend_mem_api_handoff_gallery_endpoints [EXTRACTED 1.00]
-- **Multipart Cloudinary Upload & Failure Rollback Pipeline** — agents_backend_mem_api_handoff_cloudinary_upload_mapping, agents_backend_mem_api_working_process_experience_uploads, agents_backend_mem_api_working_process_media_uploads, agents_backend_mem_api_working_cloudinary_rollback_safeguards, agents_backend_mem_api_working_isvalidhttpurl [EXTRACTED 1.00]
+- **React & Next.js Engineering Guidelines** — agents_skills_next_nextjs_turbopack_guide, agents_skills_react_js_react_patterns_guide, agents_skills_react_js_react_performance_guide, agents_skills_react_js_react_testing_guide [EXTRACTED 1.00]
 - **Express Request Security, CORS, Error Normalization & DB Audit Pipeline** — agents_backend_mem_api_handoff_request_pipeline, agents_backend_mem_api_handoff_cors_policy, agents_backend_mem_api_handoff_auth_mechanism, agents_backend_mem_api_working_error_middleware, agents_backend_mem_api_working_db_logger_middleware, agents_backend_mem_api_working_logentry_model [EXTRACTED 1.00]
-- **about-core Backend Specification & Media Pipeline** — agents_backend_mem_architecture_spec_doc, agents_backend_mem_backend_working_doc, agents_backend_mem_cloudinary_doc, agents_backend_mem_context_doc [EXTRACTED 1.00]
-- **About-client Agent Orchestration & Security Mandates** — agents_doc, agents_context_doc, agents_core_mandates, agents_context_two_factor_auth, agents_context_zero_fallback_env [EXTRACTED 1.00]
+- **Tailwind CSS v4 Skill Kit Documentation** — agents_skills_blencorp_claude_code_kit_main_cli_kits_tailwindcss_readme_tailwind_kit, agents_skills_blencorp_claude_code_kit_main_cli_kits_tailwindcss_skills_tailwindcss_skill_tailwindcss_v4_guidelines, agents_skills_blencorp_claude_code_kit_main_cli_kits_tailwindcss_skills_tailwindcss_resources_component_library_doc, agents_skills_blencorp_claude_code_kit_main_cli_kits_tailwindcss_skills_tailwindcss_resources_configuration_doc, agents_skills_blencorp_claude_code_kit_main_cli_kits_tailwindcss_skills_tailwindcss_resources_utility_patterns_doc [EXTRACTED 1.00]
+- **Ktor + Exposed + Koin Backend Architecture** — agents_skills_kotlin_kotlin_ktor_patterns_application_module, agents_skills_kotlin_kotlin_ktor_patterns_koin_di, agents_skills_kotlin_kotlin_ktor_patterns_routing_dsl, agents_skills_kotlin_kotlin_exposed_patterns_repository_pattern, agents_skills_kotlin_kotlin_exposed_patterns_hikaricp, agents_skills_kotlin_kotlin_exposed_patterns_new_suspended_transaction [INFERRED 0.85]
+- **Pre-Ship Core Web Vitals, QA & Search Readiness Triad** — agents_skills_benchmark_skill, agents_skills_browserqa_skill, agents_skills_seo_skill [INFERRED 0.85]
+- **Backend, Application & Cloud Infrastructure Security Stack** — agents_skills_backend_patterns_skill, agents_skills_bettercode_security_review_skill, agents_skills_bettercode_cloud_infrastructure_security_skill_skill [INFERRED 0.95]
 - **Skill Resource Cross-Platform Contract** — agents_skills_data_model, agents_skills_ts_interfaces, agents_skills_kotlin_dto, agents_backend_mem_architecture_spec_skill_model [INFERRED 0.95]
 
-## Communities (57 total, 17 thin omitted)
+## Communities (64 total, 18 thin omitted)
 
 ### Community 0 - "Auth, Proxy & Core Config"
 Cohesion: 0.06
 Nodes (62): next, nextConfig, DELETE(), dynamic, GET(), handleAdminProxy(), PATCH(), POST() (+54 more)
 
-### Community 1 - "API Client & Service Layer"
-Cohesion: 0.06
-Nodes (72): ExperiencesPage(), createAchievement(), deleteAchievement(), getAchievementById(), getAchievements(), updateAchievement(), createCertificate(), deleteCertificate() (+64 more)
+### Community 1 - "types.ts"
+Cohesion: 0.11
+Nodes (25): buildQueryString(), RequestOptions, uploadResume, LogFilterParams, ServiceAuthOption, getSkillById(), ApiErrorResponse, ApiListResponse (+17 more)
 
 ### Community 2 - "Admin Config & Overview UI"
 Cohesion: 0.06
-Nodes (54): ascii-reveal, ConfigAvatarCard(), ConfigAvatarCardProps, ConfigPfpCard, ConfigInput(), ConfigInputProps, ValidationResult, ConfigResumeCard() (+46 more)
+Nodes (55): ascii-reveal, ConfigAvatarCard(), ConfigAvatarCardProps, ConfigPfpCard, ConfigInput(), ConfigInputProps, ValidationResult, ConfigResumeCard() (+47 more)
 
 ### Community 3 - "Error Pages & Routing"
-Cohesion: 0.05
-Nodes (54): gsap, react-dom, gsap@^3.15.0, react-dom@19.2.8, PatternWaves, ErrorCodePage(), ErrorPageProps, generateMetadata() (+46 more)
+Cohesion: 0.07
+Nodes (40): react-dom, react-dom@19.2.8, ErrorCodePage(), ErrorPageProps, generateMetadata(), generateStaticParams(), ErrorBoundary(), GlobalError() (+32 more)
 
-### Community 4 - "Certificates & Skills Admin"
+### Community 4 - "react"
 Cohesion: 0.10
-Nodes (47): react, AddCertificateForm(), AddCertificateFormProps, prepareCertificateData(), scrollFieldIntoViewAndFocus(), validateCertificateForm(), CertificatesGrid(), CertificatesGridProps (+39 more)
+Nodes (53): react, UploadTabKey, AddExperienceForm(), AddExperienceFormProps, AddExperienceSubmitPayload, EditExperienceDrawer(), EditExperienceDrawerContent(), EditExperienceDrawerContentProps (+45 more)
 
 ### Community 5 - "Next.js Cache Adoption Skills"
 Cohesion: 0.06
@@ -151,9 +163,9 @@ Nodes (36): about-core REST API, Admin Static Secret Authentication (ADMIN_SECRE
 Cohesion: 0.06
 Nodes (36): Database Optimization (N+1 Prevention & PL/pgSQL Transactions), Background JobQueue & Structured JSON Logger, Shared-Store Rate Limiting, Backend Patterns Skill, CI/CD OIDC Auth, Secret Scanning & Supply Chain Security, Cloud Secrets Manager & Automatic Rotation, Cloudflare Workers Security Headers & WAF Rules, IAM Principle of Least Privilege & MFA (+28 more)
 
-### Community 8 - "Experiences Admin & Uploads"
-Cohesion: 0.20
-Nodes (25): UploadTabKey, AddExperienceForm(), AddExperienceFormProps, AddExperienceSubmitPayload, EditExperienceDrawer(), EditExperienceDrawerContent(), EditExperienceDrawerContentProps, EditExperienceDrawerProps (+17 more)
+### Community 8 - "apiClient"
+Cohesion: 0.11
+Nodes (39): apiClient(), getLogs(), createPerson(), deletePerson(), getPeople(), getPersonById(), updatePerson(), addProjectGallery() (+31 more)
 
 ### Community 9 - "Design System & WebGL Shaders"
 Cohesion: 0.09
@@ -177,7 +189,7 @@ Nodes (13): Cooperative Cancellation & try/finally Cleanup, coroutineScope & asy
 
 ### Community 14 - "Frontend Runtime Dependencies"
 Cohesion: 0.14
-Nodes (14): @hugeicons/core-free-icons, @hugeicons/react, ogl, pdfjs-dist, @react-pdf-viewer/core, dependencies, ascii-reveal@github:quanhoangindex/ascii-reveal, @hugeicons/core-free-icons@^4.3.5 (+6 more)
+Nodes (14): gsap, motion, ogl, pdfjs-dist, @react-pdf-viewer/core, dependencies, ascii-reveal@github:quanhoangindex/ascii-reveal, gsap@^3.15.0 (+6 more)
 
 ### Community 15 - "Backend Models & Gallery Rules"
 Cohesion: 0.21
@@ -196,8 +208,8 @@ Cohesion: 0.17
 Nodes (12): Idiomatic Collection Operations, Property & Interface Delegation (by), Type-Safe DSL Builders (@DslMarker), Error Handling (Result, runCatching, require, check), Expression Bodies & Exhaustive when, Extension Functions, Immutability, Data Classes & @JvmInline Value Classes, Null Safety & Elvis Operator (+4 more)
 
 ### Community 19 - "SlideCommit & Motion UI"
-Cohesion: 0.24
-Nodes (11): motion, motion@^14.0.0, clamp(), EASE_OUT, finePointer(), onColor(), SHAKE, SlideCommit() (+3 more)
+Cohesion: 0.20
+Nodes (13): @hugeicons/core-free-icons, @hugeicons/react, @hugeicons/core-free-icons@^4.3.5, @hugeicons/react@^1.1.10, clamp(), EASE_OUT, finePointer(), onColor() (+5 more)
 
 ### Community 20 - "PixelBlast Three.js Shader"
 Cohesion: 0.21
@@ -279,25 +291,49 @@ Nodes (3): Certificates API Endpoints (/api/v1/certificates), ICertificate TypeS
 Cohesion: 0.67
 Nodes (3): Redis Cache-Aside Pattern (CachedMarketRepository), Repository Pattern (MarketRepository & Supabase), Service Layer Pattern (MarketService)
 
+### Community 57 - "certificates/page.tsx"
+Cohesion: 0.12
+Nodes (32): AddCertificateForm(), AddCertificateFormProps, prepareCertificateData(), scrollFieldIntoViewAndFocus(), validateCertificateForm(), CertificatesGrid(), CertificatesGridProps, CertificateUploadBox() (+24 more)
+
+### Community 58 - "contracts.ts"
+Cohesion: 0.11
+Nodes (30): AddProjectFormProps, EditProjectDrawerProps, EditVersionSubViewProps, HostForkControlsProps, Large3DViewerModalProps, MediaPaneMode, ModelViewerMode, ModelViewerProps (+22 more)
+
+### Community 59 - "projects/utils.ts"
+Cohesion: 0.10
+Nodes (27): ALLOWED_IMAGE_MIME_TYPES, ALLOWED_VIDEO_MIME_TYPES, deriveFilenameFromUrl(), deriveProjectSlug(), extractUniqueCategories(), formatProjectDate(), formatProjectDateRange(), GALLERY_TAG_REGEX (+19 more)
+
+### Community 60 - "experienceService.ts"
+Cohesion: 0.28
+Nodes (11): ExperiencesPage(), addExperiencePosition(), createExperience(), deleteExperience(), getExperienceById(), getExperiences(), updateExperience(), CreateExperienceInput (+3 more)
+
+### Community 61 - "PatternWaves.tsx"
+Cohesion: 0.22
+Nodes (12): PatternWaves, buildAtlas(), clamp(), emptySubscribe(), FADES, luminance(), parseColor(), PATTERNS (+4 more)
+
+### Community 62 - "achievementService.ts"
+Cohesion: 0.36
+Nodes (7): createAchievement(), deleteAchievement(), getAchievementById(), getAchievements(), updateAchievement(), CreateAchievementInput, UpdateAchievementInput
+
 ## Knowledge Gaps
-- **153 isolated node(s):** `Architecture: About-admin-client`, `shared API Contracts & Wrappers`, `Skills API & Data Models Specification (backend mem)`, `Skill TypeScript Interfaces`, `Tabbed Media Upload Box (Icon / Cert / Media)` (+148 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 278 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **17 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **153 isolated node(s):** `Cooperative Cancellation & try/finally Cleanup`, `coroutineScope & async Parallel Decomposition`, `Coroutine Dispatchers (Default, IO, Main)`, `SharedFlow for One-Time Events`, `StateFlow & SharingStarted.WhileSubscribed` (+148 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 296 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **18 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `next` connect `Auth, Proxy & Core Config` to `Admin Config & Overview UI`, `Error Pages & Routing`, `Certificates & Skills Admin`, `Experiences Admin & Uploads`, `Frontend Dev Dependencies`, `Frontend Runtime Dependencies`?**
-  _High betweenness centrality (0.096) - this node is a cross-community bridge._
-- **What connects `Architecture: About-admin-client`, `shared API Contracts & Wrappers`, `Skills API & Data Models Specification (backend mem)` to the rest of the system?**
+- **Why does `next` connect `Auth, Proxy & Core Config` to `Admin Config & Overview UI`, `Error Pages & Routing`, `react`, `Frontend Dev Dependencies`, `Frontend Runtime Dependencies`, `certificates/page.tsx`?**
+  _High betweenness centrality (0.088) - this node is a cross-community bridge._
+- **What connects `Cooperative Cancellation & try/finally Cleanup`, `coroutineScope & async Parallel Decomposition`, `Coroutine Dispatchers (Default, IO, Main)` to the rest of the system?**
   _153 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Auth, Proxy & Core Config` be split into smaller, more focused modules?**
   _Cohesion score 0.06135531135531135 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `Certificates & Skills Admin` to `Auth, Proxy & Core Config`, `Admin Config & Overview UI`, `Error Pages & Routing`, `Experiences Admin & Uploads`, `Frontend Dev Dependencies`, `Admin SideDrawer Animation`, `Frontend Runtime Dependencies`, `SlideCommit & Motion UI`, `PixelBlast Three.js Shader`?**
-  _High betweenness centrality (0.086) - this node is a cross-community bridge._
-- **Should `API Client & Service Layer` be split into smaller, more focused modules?**
-  _Cohesion score 0.05867665418227216 - nodes in this community are weakly interconnected._
-- **Why does `apiClient()` connect `API Client & Service Layer` to `Auth, Proxy & Core Config`, `Admin Config & Overview UI`?**
-  _High betweenness centrality (0.011) - this node is a cross-community bridge._
+- **Why does `react` connect `react` to `Admin Config & Overview UI`, `Error Pages & Routing`, `Frontend Dev Dependencies`, `Admin SideDrawer Animation`, `Frontend Runtime Dependencies`, `SlideCommit & Motion UI`, `PixelBlast Three.js Shader`, `certificates/page.tsx`, `PatternWaves.tsx`?**
+  _High betweenness centrality (0.082) - this node is a cross-community bridge._
+- **Should `types.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.11290322580645161 - nodes in this community are weakly interconnected._
+- **Why does `apiClient()` connect `apiClient` to `Auth, Proxy & Core Config`, `types.ts`, `Admin Config & Overview UI`, `react`, `certificates/page.tsx`, `experienceService.ts`, `achievementService.ts`, `ApiClientError`?**
+  _High betweenness centrality (0.018) - this node is a cross-community bridge._
 - **Should `Admin Config & Overview UI` be split into smaller, more focused modules?**
-  _Cohesion score 0.0627027027027027 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.061754385964912284 - nodes in this community are weakly interconnected._

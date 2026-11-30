@@ -456,10 +456,10 @@
     "semantic_hash": "be225cd79c467499d8e300d3e10516d3"
   },
   "web/src/lib/api/index.ts": {
-    "mtime": 1793080972.5412347,
-    "seen": 1795811752.081885,
-    "ast_hash": "6a0896c45a18de9b554b2313c6b1a8ea",
-    "semantic_hash": "6a0896c45a18de9b554b2313c6b1a8ea"
+    "mtime": 1796051023.5371916,
+    "seen": 1796051189.2767448,
+    "ast_hash": "8da5c3780f871f082f41724ea237ccd2",
+    "semantic_hash": ""
   },
   "web/src/lib/api/logService.ts": {
     "mtime": 1791142960.5019445,
@@ -468,10 +468,10 @@
     "semantic_hash": "21ebf8f52b9556823a85f4af3e955a7d"
   },
   "web/src/lib/api/projectService.ts": {
-    "mtime": 1791142933.4907742,
-    "seen": 1795811752.0818875,
-    "ast_hash": "820fa08b1322f59c5cdcfa8de4c8f1d4",
-    "semantic_hash": "820fa08b1322f59c5cdcfa8de4c8f1d4"
+    "mtime": 1796051020.9671917,
+    "seen": 1796051189.2767498,
+    "ast_hash": "bb9902d00350c2f798e1c825781f87ca",
+    "semantic_hash": ""
   },
   "web/src/lib/api/skillService.ts": {
     "mtime": 1792872371.2147386,
@@ -480,10 +480,10 @@
     "semantic_hash": "68ff4c5192de7658f9701b37fb345265"
   },
   "web/src/lib/api/types.ts": {
-    "mtime": 1792937067.217777,
-    "seen": 1795811752.0818896,
-    "ast_hash": "7dd23a8a4c616107af892f940e23ea59",
-    "semantic_hash": "7dd23a8a4c616107af892f940e23ea59"
+    "mtime": 1796051018.692192,
+    "seen": 1796051189.2767527,
+    "ast_hash": "7e5edfb2cddd53e38cfc7f65a39b2fef",
+    "semantic_hash": ""
   },
   "web/src/lib/auth/crypto.ts": {
     "mtime": 1791142763.223215,
@@ -636,10 +636,10 @@
     "semantic_hash": "0bf1644a7252eec40332cf4f81f7622b"
   },
   "web/tests/lib/api/services.test.ts": {
-    "mtime": 1792939684.170829,
-    "seen": 1795811752.0819268,
-    "ast_hash": "caebabbb2c561783132c1dce4eb2b8d7",
-    "semantic_hash": "caebabbb2c561783132c1dce4eb2b8d7"
+    "mtime": 1796051099.2541845,
+    "seen": 1796051189.276789,
+    "ast_hash": "3b42bc548b1064beb544c9b362b4c572",
+    "semantic_hash": ""
   },
   "web/tests/lib/api/skills-health.test.ts": {
     "mtime": 1792837211.1102996,
@@ -1090,5 +1090,395 @@
     "seen": 1795963000.5313964,
     "ast_hash": "0ecf27baa6572a3d41139cd697635792",
     "semantic_hash": "0ecf27baa6572a3d41139cd697635792"
+  },
+  "web/src/app/admin/projects/contracts.ts": {
+    "mtime": 1796051097.1201847,
+    "seen": 1796051189.2766836,
+    "ast_hash": "25e9f25be0f5dc19fb1689a9d4a38d93",
+    "semantic_hash": ""
+  },
+  "web/src/app/admin/projects/utils.ts": {
+    "mtime": 1796051094.8251848,
+    "seen": 1796051189.2766864,
+    "ast_hash": "1c83976146f0725259165feacb8470e5",
+    "semantic_hash": ""
+  },
+  "web/src/lib/api/peopleService.ts": {
+    "mtime": 1796051022.1901917,
+    "seen": 1796051189.276748,
+    "ast_hash": "6bcb25af8833f241639a483f53ac33b1",
+    "semantic_hash": ""
+  },
+  "web/tests/api/projects-people-service.test.ts": {
+    "mtime": 1796051165.6421783,
+    "seen": 1796051189.2767735,
+    "ast_hash": "f93246cea8e40164d8f2476e4e9f06f0",
+    "semantic_hash": ""
+  },
+  "web/tests/lib/projects-utils.test.ts": {
+    "mtime": 1796051103.1951842,
+    "seen": 1796051189.2767987,
+    "ast_hash": "69d08296b48bbba556c00cef761c3e3f",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/certificates/Cert 1.png": {
+    "mtime": 1792777926.4985108,
+    "seen": 1796051189.2768922,
+    "ast_hash": "ba1a8689d5517df48a55dc040b2afdaf",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/certificates/Cert 2.png": {
+    "mtime": 1792777926.5650933,
+    "seen": 1796051189.2768934,
+    "ast_hash": "b95e71272261c7841cec34b0a1fa3dfd",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/common/nav_menu.png": {
+    "mtime": 1792223693.3804228,
+    "seen": 1796051189.2768946,
+    "ast_hash": "481ac7554ac90c5c62dbeab2a961e3d9",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/dashboard/overview/common/status_box.png": {
+    "mtime": 1792223100.9120243,
+    "seen": 1796051189.2768955,
+    "ast_hash": "c8236cb421badf9f269f88c6e3b765ab",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/dashboard/overview/overview.png": {
+    "mtime": 1792222991.3993404,
+    "seen": 1796051189.276897,
+    "ast_hash": "6b74feed781436f353e37c124c62d102",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/err/40X/400.png": {
+    "mtime": 1792121596.0,
+    "seen": 1796051189.2768981,
+    "ast_hash": "0bfe86d916379531b930a0187fee7c14",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/err/40X/401.png": {
+    "mtime": 1792121596.0,
+    "seen": 1796051189.276899,
+    "ast_hash": "ab1b464862a15fe6aac57237969aa1b7",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/err/40X/403.png": {
+    "mtime": 1792121596.0,
+    "seen": 1796051189.2768998,
+    "ast_hash": "7232885d63db168552d68b9a32c01f25",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/err/40X/404.png": {
+    "mtime": 1792121596.0,
+    "seen": 1796051189.276901,
+    "ast_hash": "ad29da993f4ebca491b231916f7d6a69",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/err/50X/500.png": {
+    "mtime": 1792121596.0,
+    "seen": 1796051189.2769022,
+    "ast_hash": "4814ed56a9735880b6c0ba187b51344c",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/err/50X/502.png": {
+    "mtime": 1792121596.0,
+    "seen": 1796051189.2769032,
+    "ast_hash": "341ea644701538984fa110689cc39d92",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/err/50X/503.png": {
+    "mtime": 1792121596.0,
+    "seen": 1796051189.2769043,
+    "ast_hash": "f348ee09d9100408d441c41956e07584",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/err/50X/504.png": {
+    "mtime": 1792121596.0,
+    "seen": 1796051189.2769055,
+    "ast_hash": "a3c4fb6fa000affe0fb1fac93bf9c6b2",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/experiences/EXP 1.png": {
+    "mtime": 1792777933.7223995,
+    "seen": 1796051189.2769067,
+    "ast_hash": "98cb786f613fc6d9f5e62c2d076b71f1",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/experiences/EXP 2.png": {
+    "mtime": 1792777933.735173,
+    "seen": 1796051189.2769077,
+    "ast_hash": "3bf22e7d3860b89833c2118bc931a0ba",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/experiences/EXP 3.png": {
+    "mtime": 1792777933.7956798,
+    "seen": 1796051189.276909,
+    "ast_hash": "d6889de4a23b96fe90c3fa0e4b1d5b70",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/logs/Log - compact.png": {
+    "mtime": 1792777940.9981306,
+    "seen": 1796051189.27691,
+    "ast_hash": "66d0d1ba1195ec938fcf97ec8d9eeda2",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/logs/Log - detail.png": {
+    "mtime": 1792777941.0718231,
+    "seen": 1796051189.276911,
+    "ast_hash": "6050b548339a766cfe9346b0af7dfe30",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/projects/edit projects - vid.png": {
+    "mtime": 1793547658.0,
+    "seen": 1796051189.2769122,
+    "ast_hash": "19a865c89c31b19dd3c9dca137384396",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/projects/edit projects 3d free.png": {
+    "mtime": 1793547658.0,
+    "seen": 1796051189.2769134,
+    "ast_hash": "69dd259aa85f3fbbb673aacaa4d61261",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/projects/edit projects 3d.png": {
+    "mtime": 1793547658.0,
+    "seen": 1796051189.2769146,
+    "ast_hash": "1a4e5f571a150fde14fa8a4719facb07",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/projects/edit projects Image cover.png": {
+    "mtime": 1793547658.0,
+    "seen": 1796051189.2769158,
+    "ast_hash": "043d7c868b99805bdcbc09b277ce259d",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/projects/edit projects gallery.png": {
+    "mtime": 1793547658.0,
+    "seen": 1796051189.2769167,
+    "ast_hash": "81b366a0bb49a02509de02bb2267ae72",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/projects/edit projects ver.png": {
+    "mtime": 1793547658.0,
+    "seen": 1796051189.2769177,
+    "ast_hash": "51f15e78ac373527a99a8a75c3452504",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/projects/edit projects.png": {
+    "mtime": 1793547658.0,
+    "seen": 1796051189.2769191,
+    "ast_hash": "3c7547e2fe32c6388058c2bfdcdba692",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/projects/projects - 3d viewer explosion.png": {
+    "mtime": 1793547658.0,
+    "seen": 1796051189.27692,
+    "ast_hash": "8a16934c8f8ebc0a41c00e07e874d319",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/projects/projects - 3d viewer.png": {
+    "mtime": 1793547658.0,
+    "seen": 1796051189.276921,
+    "ast_hash": "b051254b9e2a34e96b91db5cbb42d9c6",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/projects/projects.png": {
+    "mtime": 1793547658.0,
+    "seen": 1796051189.2769222,
+    "ast_hash": "968733e889b3357e2945cfaed8a32f76",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/skills and achivements/Skill and achivement 2.png": {
+    "mtime": 1792777801.5767467,
+    "seen": 1796051189.2769234,
+    "ast_hash": "a945664fe3fdff1aa97a17e7a2c307a7",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/skills and achivements/Skill and achivement 3.png": {
+    "mtime": 1792777801.6753714,
+    "seen": 1796051189.2769244,
+    "ast_hash": "0e3fdfc8162963e689984e10bd86572d",
+    "semantic_hash": ""
+  },
+  ".agents/skills/designs/Pages/skills and achivements/Skill and achivement.png": {
+    "mtime": 1792777801.5566885,
+    "seen": 1796051189.2769253,
+    "ast_hash": "2fda6a8ceb880ed4901d0719b4cf4ea9",
+    "semantic_hash": ""
+  },
+  "web/public/Errs/40X/img_400.svg": {
+    "mtime": 1792121904.0,
+    "seen": 1796051189.2769265,
+    "ast_hash": "b73800a530a2ea9c7cf7091ee2780ae4",
+    "semantic_hash": ""
+  },
+  "web/public/Errs/40X/img_401.svg": {
+    "mtime": 1792121904.0,
+    "seen": 1796051189.2769275,
+    "ast_hash": "4aa68850757fcf7937948699c6ce9253",
+    "semantic_hash": ""
+  },
+  "web/public/Errs/40X/img_403.svg": {
+    "mtime": 1792121904.0,
+    "seen": 1796051189.2769287,
+    "ast_hash": "aca5caacfcd2a43eb2d3a9304a8769e3",
+    "semantic_hash": ""
+  },
+  "web/public/Errs/40X/img_404.svg": {
+    "mtime": 1792121904.0,
+    "seen": 1796051189.2769299,
+    "ast_hash": "e5ef151ec4b423ac46fb3a9339cba23d",
+    "semantic_hash": ""
+  },
+  "web/public/Errs/50X/img_500.svg": {
+    "mtime": 1792122296.0,
+    "seen": 1796051189.2769308,
+    "ast_hash": "b58e0fb218490af5bfc084438b78f8d3",
+    "semantic_hash": ""
+  },
+  "web/public/Errs/50X/img_502.svg": {
+    "mtime": 1792122296.0,
+    "seen": 1796051189.276932,
+    "ast_hash": "73246480a8c16f01bb9466127d1d5540",
+    "semantic_hash": ""
+  },
+  "web/public/Errs/50X/img_503.svg": {
+    "mtime": 1792122296.0,
+    "seen": 1796051189.276933,
+    "ast_hash": "2364c211831781e449268119b226db8e",
+    "semantic_hash": ""
+  },
+  "web/public/Errs/50X/img_504.svg": {
+    "mtime": 1792122296.0,
+    "seen": 1796051189.2769341,
+    "ast_hash": "663909a09e28dd3214376ad547c1ae6c",
+    "semantic_hash": ""
+  },
+  "web/public/common/ITZEUL.svg": {
+    "mtime": 1792122002.0,
+    "seen": 1796051189.276935,
+    "ast_hash": "32d5d4a1a53e380c6427ffd4c2efd765",
+    "semantic_hash": ""
+  },
+  "web/public/common/haz_strip.svg": {
+    "mtime": 1792131767.0388587,
+    "seen": 1796051189.2769365,
+    "ast_hash": "00a2eef6531efa263b35d438dfb96af4",
+    "semantic_hash": ""
+  },
+  "web/public/eva dash/Combined.svg": {
+    "mtime": 1792241024.997696,
+    "seen": 1796051189.2769375,
+    "ast_hash": "f753baa7b3c15c569bf23c0d70926ce5",
+    "semantic_hash": ""
+  },
+  "web/public/eva dash/Connector_lines.svg": {
+    "mtime": 1792012752.0,
+    "seen": 1796051189.2769387,
+    "ast_hash": "cf59c7b915cbbdbb7e31391a8f1d9231",
+    "semantic_hash": ""
+  },
+  "web/public/eva dash/ITZEUL.svg": {
+    "mtime": 1792122002.0,
+    "seen": 1796051189.2769399,
+    "ast_hash": "32d5d4a1a53e380c6427ffd4c2efd765",
+    "semantic_hash": ""
+  },
+  "web/public/eva dash/OLD_Combined.svg": {
+    "mtime": 1792013024.289186,
+    "seen": 1796051189.2769408,
+    "ast_hash": "b26e08057f02d9ba4c4961b8138883ca",
+    "semantic_hash": ""
+  },
+  "web/public/eva dash/download_butt.svg": {
+    "mtime": 1792224275.253824,
+    "seen": 1796051189.276942,
+    "ast_hash": "d169ccab611245bed4aadfbf3469f1b2",
+    "semantic_hash": ""
+  },
+  "web/public/eva dash/eva no back.png": {
+    "mtime": 1792006488.0726647,
+    "seen": 1796051189.2769437,
+    "ast_hash": "0e215c5ba851bd33c4b3b6c80888ce56",
+    "semantic_hash": ""
+  },
+  "web/public/eva dash/haz_strip.svg": {
+    "mtime": 1792131767.0388587,
+    "seen": 1796051189.2769446,
+    "ast_hash": "00a2eef6531efa263b35d438dfb96af4",
+    "semantic_hash": ""
+  },
+  "web/public/eva dash/indicator_haz.svg": {
+    "mtime": 1792231924.594709,
+    "seen": 1796051189.2769456,
+    "ast_hash": "14ee0ecd822bc4eb258e2df3d7f84219",
+    "semantic_hash": ""
+  },
+  "web/public/eva dash/indicator_norm_h.svg": {
+    "mtime": 1792012752.0,
+    "seen": 1796051189.2769468,
+    "ast_hash": "e860cd865441628303685457b12fc2c3",
+    "semantic_hash": ""
+  },
+  "web/public/eva dash/indicator_norm_v.svg": {
+    "mtime": 1792012752.0,
+    "seen": 1796051189.2769477,
+    "ast_hash": "c1506b91777cf18e30ef4367d2052dc0",
+    "semantic_hash": ""
+  },
+  "web/public/eva dash/pic_frame.svg": {
+    "mtime": 1792776705.697873,
+    "seen": 1796051189.276949,
+    "ast_hash": "9028a8c682d3b445c58af60add2f3e74",
+    "semantic_hash": ""
+  },
+  "web/public/file.svg": {
+    "mtime": 1791139661.8510923,
+    "seen": 1796051189.2769501,
+    "ast_hash": "d09f95206c3fa0bb9bd9fefabfd0ea71",
+    "semantic_hash": ""
+  },
+  "web/public/globe.svg": {
+    "mtime": 1791139661.8530164,
+    "seen": 1796051189.2769513,
+    "ast_hash": "2aaafa6a49b6563925fe440891e32717",
+    "semantic_hash": ""
+  },
+  "web/public/next.svg": {
+    "mtime": 1791139661.8529372,
+    "seen": 1796051189.2769523,
+    "ast_hash": "8e061864f388b47f33a1c3780831193e",
+    "semantic_hash": ""
+  },
+  "web/public/vercel.svg": {
+    "mtime": 1791139661.8531072,
+    "seen": 1796051189.2769535,
+    "ast_hash": "c0af2f507b369b085b35ef4bbe3bcf1e",
+    "semantic_hash": ""
+  },
+  "web/public/window.svg": {
+    "mtime": 1791139661.8532732,
+    "seen": 1796051189.2769547,
+    "ast_hash": "a2760511c65806022ad20adf74370ff3",
+    "semantic_hash": ""
+  },
+  "web/src/app/icon.svg": {
+    "mtime": 1792171586.2507408,
+    "seen": 1796051189.2769556,
+    "ast_hash": "6a3e75cc69ca48a4a4bcd224127d77d1",
+    "semantic_hash": ""
+  },
+  "package-lock.json": {
+    "mtime": 1792827504.725652,
+    "seen": 1796051189.2769566,
+    "ast_hash": "00bf20239995cb1e85bdc32ac247e576",
+    "semantic_hash": ""
+  },
+  "web/package-lock.json": {
+    "mtime": 1792827511.7687957,
+    "seen": 1796051189.2769578,
+    "ast_hash": "88afeae6b2cb775226bbb715414b06eb",
+    "semantic_hash": ""
   }
 }
