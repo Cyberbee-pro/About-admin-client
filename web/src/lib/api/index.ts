@@ -7,5 +7,6 @@ export * from "./skillService";
 export * from "./achievementService";
 export * from "./certificateService";
 export * from "./experienceService";
+export * from "./peopleService";
 export * from "./healthService";
 

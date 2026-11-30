@@ -1,7 +1,8 @@
 /**
  * Authoritative API Types & Data Transfer Objects (DTOs)
- * Based directly on .agents/api-handoff.md for backend 'about-core'.
- * 
+ * Verified against about-core (src/models/*, src/controllers/*, src/routes/*)
+ * and .agents/backend mem/API_HANDOFF.md.
+ *
  * Kotlin Client Mapping Note:
  * Each interface here maps 1:1 to Kotlin kotlinx.serialization data classes:
  * - string -> String
@@ -18,11 +19,46 @@ export type ProjectStatus =
   | "delay_hold"
   | "active";
 
-export interface Contributor {
+export type ProjectHost = "self" | "people";
+
+export interface Person {
+  _id: string;
   name: string;
   profilePicUrl: string;
+  profileLink?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface PersonResponse {
+  _id: string;
+  name: string;
+  profilePicUrl: string;
+  profileLink: string | null;
+}
+
+export interface CreatePersonInput {
+  name: string;
+  profilePicUrl?: string;
   profileLink?: string;
 }
+
+export type UpdatePersonInput = Partial<CreatePersonInput>;
+
+export interface PersonFiles {
+  profilePicUrl?: File | Blob;
+}
+
+export interface ProjectContributorInput {
+  contributor: string;
+  role?: string;
+}
+
+export interface ContributorResponse extends PersonResponse {
+  role: string | null;
+}
+
+export type Contributor = ContributorResponse;
 
 export interface SocialLink {
   platform: string;
@@ -31,19 +67,65 @@ export interface SocialLink {
 
 export interface ThreeDModelConfig {
   fileUrl: string;
-  initialRotation: [number, number, number];
+  /** Euler rotation in radians [x, y, z] passed directly to Three.js */
+  initialRotation?: [number, number, number];
   enableExplodedView: boolean;
 }
 
+export interface GalleryImage {
+  _id: string;
+  url: string;
+  tags: string[];
+  caption: string;
+}
+
+export interface GalleryMetaItem {
+  tags?: string[];
+  caption?: string;
+}
+
+export interface GalleryUrlItem {
+  url: string;
+  tags?: string[];
+  caption?: string;
+}
+
+export interface UpdateGalleryImageInput {
+  tags?: string[] | "";
+  caption?: string;
+  galleryImage?: string;
+}
+
+export interface GalleryFiles {
+  galleryImages?: (File | Blob)[];
+}
+
+export interface SingleGalleryFile {
+  galleryImage?: File | Blob;
+}
+
 export interface ProjectVersion {
+  _id?: string;
   versionTag: string;
   releaseDate?: string;
   changelog: string[];
-  image?: string;
-  videoDemo?: string;
-  demoUrl?: string;
-  threeDFileUrl?: string;
-  isLatest?: boolean;
+  image?: string | null;
+  videoDemo?: string | null;
+  demoUrl?: string | null;
+  threeDFileUrl?: string | null;
+  isLatest: boolean;
+  gallery: GalleryImage[];
+  status?: ProjectStatus | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  deployedLink?: string | null;
+  githubLink?: string | null;
+  contributors?: ContributorResponse[];
+  socialLinks?: SocialLink[];
+  host?: ProjectHost | null;
+  hostedBy?: PersonResponse[];
+  effectiveHost?: ProjectHost;
+  effectiveHostedBy?: PersonResponse[];
 }
 
 export interface Project {
@@ -57,15 +139,19 @@ export interface Project {
   tags: string[];
   skills?: string[];
   startDate: string;
-  endDate?: string;
+  endDate?: string | null;
   status: ProjectStatus;
-  contributors: Contributor[];
+  host: ProjectHost;
+  hostedBy: PersonResponse[];
+  forkedFrom: string | null;
+  contributors: ContributorResponse[];
   socialLinks: SocialLink[];
-  videoDemo?: string;
-  deployedLink?: string;
-  githubLink?: string;
+  videoDemo?: string | null;
+  deployedLink?: string | null;
+  githubLink?: string | null;
   threeDModel?: ThreeDModelConfig;
   versions: ProjectVersion[];
+  gallery: GalleryImage[];
   createdAt: string;
   updatedAt: string;
 }
@@ -82,16 +168,25 @@ export interface CreateProjectInput {
   startDate?: string;
   endDate?: string;
   status?: ProjectStatus;
-  contributors?: Contributor[];
+  host?: ProjectHost;
+  hostedBy?: string[];
+  forkedFrom?: string | null;
+  contributors?: ProjectContributorInput[];
   socialLinks?: SocialLink[];
   videoDemo?: string;
   deployedLink?: string;
   githubLink?: string;
   threeDModel?: Partial<ThreeDModelConfig>;
-  versions?: ProjectVersion[];
+  galleryMeta?: GalleryMetaItem[];
 }
 
-export type UpdateProjectInput = Partial<CreateProjectInput>;
+export type UpdateProjectInput = Partial<Omit<CreateProjectInput, "galleryMeta">> & {
+  endDate?: string | null;
+  videoDemo?: string | null;
+  deployedLink?: string | null;
+  githubLink?: string | null;
+  forkedFrom?: string | null;
+};
 
 export interface CreateVersionInput {
   versionTag: string;
@@ -102,21 +197,47 @@ export interface CreateVersionInput {
   demoUrl?: string;
   threeDFileUrl?: string;
   isLatest?: boolean;
+  status?: ProjectStatus;
+  startDate?: string;
+  endDate?: string;
+  deployedLink?: string;
+  githubLink?: string;
+  contributors?: ProjectContributorInput[];
+  socialLinks?: SocialLink[];
+  host?: ProjectHost;
+  hostedBy?: string[];
   threeDModel?: {
     fileUrl?: string;
   };
+  galleryMeta?: GalleryMetaItem[];
 }
+
+export type UpdateVersionInput = Partial<
+  Omit<CreateVersionInput, "galleryMeta" | "host">
+> & {
+  host?: ProjectHost | "" | null;
+  endDate?: string | null;
+  startDate?: string | null;
+  deployedLink?: string | null;
+  githubLink?: string | null;
+  image?: string | null;
+  videoDemo?: string | null;
+  demoUrl?: string | null;
+  threeDFileUrl?: string | null;
+};
 
 export interface ProjectFiles {
   image?: File | Blob;
   videoDemo?: File | Blob;
   threeDModel?: File | Blob;
+  galleryImages?: (File | Blob)[];
 }
 
 export interface VersionFiles {
   image?: File | Blob;
   videoDemo?: File | Blob;
   threeDModel?: File | Blob;
+  galleryImages?: (File | Blob)[];
 }
 
 export interface PfpItem {

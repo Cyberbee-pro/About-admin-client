@@ -128,7 +128,7 @@ describe("API Service Modules", () => {
           title: "With Media",
           category: "web",
           description: "Desc",
-          contributors: [{ name: "Cyberbee", profilePicUrl: "https://example.com/pic.png" }],
+          contributors: [{ contributor: "670fa123456789abcdef0099", role: "Lead" }],
         },
         { image: mockFile }
       );
