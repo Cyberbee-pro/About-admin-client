@@ -249,12 +249,11 @@ describe("Projects Admin Phase 3a (EditProjectDrawer & EditVersionSubView)", () 
       assert.ok(dropzoneHtml.includes('data-testid="cloudinary-size-warning"'));
       assert.ok(dropzoneHtml.includes("macroboard.glb (27.3 MB)"));
 
-      const friendlyErr = formatUploadErrorMessage(
-        "File size too large. Got 28584128. Maximum is 10485760."
-      );
-      assert.ok(friendlyErr.includes("27.3 MB"));
-      assert.ok(friendlyErr.includes("10.0 MB"));
-      assert.ok(friendlyErr.includes("Cloudinary storage"));
+      const cloudinaryMsg = "File size too large. Got 28584128. Maximum is 10485760.";
+      assert.equal(formatUploadErrorMessage(cloudinaryMsg), cloudinaryMsg);
+
+      const multerMsg = "File exceeds configured CL_MAX_SIZE limit of 10MB";
+      assert.equal(formatUploadErrorMessage(multerMsg), multerMsg);
     });
   });
 

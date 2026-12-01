@@ -34,10 +34,11 @@ import {
   validateProjectForm,
   validateSocialLinks,
 } from "../utils";
-import DrawerMediaPane from "./DrawerMediaPane";
+import { buildGalleryHandlers } from "../galleryActions";
 import EditVersionSubView from "./EditVersionSubView";
 import HostForkControls from "./HostForkControls";
 import PeoplePicker from "./PeoplePicker";
+import ProjectMediaManager from "./ProjectMediaManager";
 import SocialLinksInput from "./SocialLinksInput";
 import VersionRowsList from "./VersionRowsList";
 
@@ -121,6 +122,14 @@ function BaseProjectEditor({
 
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isGalleryBusy, setIsGalleryBusy] = useState(false);
+
+  const galleryHandlers = buildGalleryHandlers({
+    target: { kind: "project", slug: project.slug },
+    setBusy: setIsGalleryBusy,
+    onAuthoritativeProject: onSaved,
+    onNotice,
+  });
 
   const markDirty = () => onDirtyChange(true);
 
@@ -609,7 +618,7 @@ function BaseProjectEditor({
 
             {/* Right Column Media Pane */}
             <div className="lg:col-span-5">
-              <DrawerMediaPane
+              <ProjectMediaManager
                 mode={mediaMode}
                 onModeChange={setMediaMode}
                 activeTab={mediaTab}
@@ -639,6 +648,8 @@ function BaseProjectEditor({
                   setThreeDSettings(next);
                   markDirty();
                 }}
+                {...galleryHandlers}
+                isGalleryBusy={isGalleryBusy}
                 disabled={isSaving}
               />
             </div>
@@ -648,7 +659,7 @@ function BaseProjectEditor({
           <div>
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={isSaving || isGalleryBusy}
               className="px-8 py-2 bg-[#1740A2] hover:bg-[#1f4dc2] text-white font-mono text-sm uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50"
             >
               {isSaving ? "Saving..." : "Save"}
@@ -663,7 +674,7 @@ function BaseProjectEditor({
           onSelectVersion={onSelectVersion}
           onDeleteVersion={onDeleteVersion}
           onAddNewVersion={onAddNewVersion}
-          disabled={isSaving}
+          disabled={isSaving || isGalleryBusy}
         />
       </div>
     </div>
@@ -763,7 +774,7 @@ function EditProjectDrawerInner({
       >
         {activeView.type === "base" ? (
           <BaseProjectEditor
-            key={`${project._id}-${project.updatedAt}`}
+            key={project._id}
             project={project}
             availableSkills={availableSkills}
             availablePeople={availablePeople}

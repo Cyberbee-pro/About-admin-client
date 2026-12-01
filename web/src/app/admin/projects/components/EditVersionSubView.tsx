@@ -33,8 +33,9 @@ import {
   validateSocialLinks,
   validateVersionForm,
 } from "../utils";
-import DrawerMediaPane from "./DrawerMediaPane";
+import { buildGalleryHandlers } from "../galleryActions";
 import PeoplePicker from "./PeoplePicker";
+import ProjectMediaManager from "./ProjectMediaManager";
 import SocialLinksInput from "./SocialLinksInput";
 import VersionRowsList from "./VersionRowsList";
 
@@ -105,6 +106,20 @@ export function EditVersionSubView({
 
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [isGalleryBusy, setIsGalleryBusy] = useState(false);
+
+  const galleryHandlers = buildGalleryHandlers({
+    target: {
+      kind: "version",
+      slug: project.slug,
+      versionId: version?._id ?? "",
+    },
+    setBusy: setIsGalleryBusy,
+    onAuthoritativeProject: async (updated) => {
+      await onSaved(updated, version?._id);
+    },
+    onNotice,
+  });
 
   const markDirty = () => {
     onDirtyChange(true);
@@ -252,8 +267,7 @@ export function EditVersionSubView({
         const updatePayload: UpdateVersionInput = {
           versionTag: versionTag.trim(),
           changelog,
-          // Backend returns 400 if version status is cleared with ""; omit when unset
-          status: status || undefined,
+          status: status || null,
           isLatest,
           startDate: startParsed?.isoString ?? "",
           endDate: isOngoing ? "" : endParsed?.isoString ?? "",
@@ -534,7 +548,7 @@ export function EditVersionSubView({
 
             {/* Right Column Media Pane */}
             <div className="lg:col-span-5">
-              <DrawerMediaPane
+              <ProjectMediaManager
                 mode={mediaMode}
                 onModeChange={setMediaMode}
                 activeTab={mediaTab}
@@ -558,6 +572,11 @@ export function EditVersionSubView({
                   setStagedThreeD(f);
                   markDirty();
                 }}
+                onGalleryUpload={galleryHandlers.onGalleryUpload}
+                onGalleryUpdateItem={galleryHandlers.onGalleryUpdateItem}
+                onGalleryReorder={galleryHandlers.onGalleryReorder}
+                onGalleryDeleteItem={galleryHandlers.onGalleryDeleteItem}
+                isGalleryBusy={isGalleryBusy}
                 allowCreateGalleryStaging={isCreating}
                 stagedGallery={stagedGallery}
                 onStageGalleryAdd={handleStageGalleryAdd}
@@ -571,7 +590,7 @@ export function EditVersionSubView({
           <div>
             <button
               type="submit"
-              disabled={isSaving}
+              disabled={isSaving || isGalleryBusy}
               className="px-8 py-2 bg-[#1740A2] hover:bg-[#1f4dc2] text-white font-mono text-sm uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50"
             >
               {isSaving ? "Saving..." : "Save"}
@@ -587,7 +606,7 @@ export function EditVersionSubView({
           onSelectBase={onSelectBaseProject}
           onSelectVersion={onSelectSiblingVersion}
           onDeleteVersion={onDeleteVersion}
-          disabled={isSaving}
+          disabled={isSaving || isGalleryBusy}
         />
       </div>
     </div>

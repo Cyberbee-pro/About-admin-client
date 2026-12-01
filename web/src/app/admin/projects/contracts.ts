@@ -179,6 +179,12 @@ export interface ProjectMediaManagerProps {
   onGalleryReorder: (orderedIds: string[]) => Promise<void>;
   onGalleryDeleteItem: (imageId: string) => Promise<void>;
   isGalleryBusy?: boolean;
+  // Optional staging mode used ONLY when creating a brand new version (`POST /versions`)
+  allowCreateGalleryStaging?: boolean;
+  stagedGallery?: StagedGalleryEntry[];
+  onStageGalleryAdd?: (files: File[]) => void;
+  onStageGalleryRemove?: (id: string) => void;
+  onStageGalleryMetaChange?: (id: string, meta: GalleryMetaItem) => void;
   disabled?: boolean;
 }
 

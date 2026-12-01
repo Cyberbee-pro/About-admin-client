@@ -572,19 +572,55 @@ export function collectCloudinarySizeWarnings(params: {
 }
 
 /**
- * Formats raw Cloudinary size rejection strings ("File size too large. Got X. Maximum is Y.")
- * into readable MB figures.
+ * Preserves backend upload and storage provider errors (such as 413 Multer CL_MAX_SIZE
+ * or Cloudinary provider limit messages) verbatim without overriding them.
  */
 export function formatUploadErrorMessage(message: string): string {
-  const match = /File size too large\.\s*Got\s+(\d+)\.\s*Maximum is\s+(\d+)\.?/i.exec(message);
-  if (!match) return message;
-  const gotBytes = Number(match[1]);
-  const maxBytes = Number(match[2]);
-  return `Upload rejected by Cloudinary storage: file is ${formatFileSize(
-    gotBytes
-  )} (${gotBytes.toLocaleString("en-US")} B), maximum allowed is ${formatFileSize(
-    maxBytes
-  )} (${maxBytes.toLocaleString("en-US")} B) for image/raw (.glb) uploads. Compress the asset under ${formatFileSize(
-    maxBytes
-  )} or upgrade your Cloudinary plan.`;
+  return message;
+}
+
+/**
+ * Downloads a remote or blob URL cleanly via blob fetch with fallback to direct anchor navigation.
+ */
+export async function downloadAssetAsBlob(
+  url: string,
+  filename: string
+): Promise<void> {
+  if (typeof window === "undefined" || !url) return;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  } catch {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+}
+
+/**
+ * Creates a blob object URL only when `file` is a real Blob/File instance,
+ * preventing crashes in SSR or Node test mocks that pass plain File-shaped objects.
+ */
+export function createSafeObjectUrl(file: File | null | undefined): string | null {
+  if (!file || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+    return null;
+  }
+  if (typeof Blob !== "undefined" && !(file instanceof Blob)) {
+    return null;
+  }
+  return URL.createObjectURL(file);
 }

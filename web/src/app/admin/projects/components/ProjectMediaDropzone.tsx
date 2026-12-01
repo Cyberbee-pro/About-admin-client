@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ProjectMediaDropzoneProps, ProjectMediaTab } from "../contracts";
 import {
   collectCloudinarySizeWarnings,
+  createSafeObjectUrl,
   formatFileSize,
   MAX_GALLERY_BATCH,
   MAX_GALLERY_CAPTION_LENGTH,
@@ -15,6 +16,8 @@ import {
   validateProjectImageFile,
   validateProjectVideoFile,
 } from "../utils";
+import { ModelViewer } from "@/components/model-viewer";
+import { Large3DViewerModal } from "./Large3DViewerModal";
 
 const TAB_CONFIG: Array<{
   key: ProjectMediaTab;
@@ -81,16 +84,25 @@ export function ProjectMediaDropzone({
   const [isDragOver, setIsDragOver] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [galleryTagDrafts, setGalleryTagDrafts] = useState<Record<string, string>>({});
+  const [capturedRotation, setCapturedRotation] = useState<[number, number, number]>(
+    threeDConfig.initialRotation
+  );
+  const [isLargeViewerOpen, setIsLargeViewerOpen] = useState(false);
 
-  const imagePreviewUrl = useMemo(() => {
-    if (!imageFile) return null;
-    return URL.createObjectURL(imageFile);
-  }, [imageFile]);
+  const imagePreviewUrl = useMemo(
+    () => createSafeObjectUrl(imageFile),
+    [imageFile]
+  );
 
-  const videoPreviewUrl = useMemo(() => {
-    if (!videoFile) return null;
-    return URL.createObjectURL(videoFile);
-  }, [videoFile]);
+  const videoPreviewUrl = useMemo(
+    () => createSafeObjectUrl(videoFile),
+    [videoFile]
+  );
+
+  const threeDPreviewUrl = useMemo(
+    () => createSafeObjectUrl(threeDFile),
+    [threeDFile]
+  );
 
   useEffect(() => {
     return () => {
@@ -103,6 +115,12 @@ export function ProjectMediaDropzone({
       if (videoPreviewUrl) URL.revokeObjectURL(videoPreviewUrl);
     };
   }, [videoPreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (threeDPreviewUrl) URL.revokeObjectURL(threeDPreviewUrl);
+    };
+  }, [threeDPreviewUrl]);
 
   const currentTabConfig =
     TAB_CONFIG.find((t) => t.key === activeTab) ?? TAB_CONFIG[0];
@@ -302,10 +320,13 @@ export function ProjectMediaDropzone({
             >
               ↗
             </a>
-          ) : activeTab === "3d" && threeDFile && onOpenLarge3D ? (
+          ) : activeTab === "3d" && threeDFile && threeDPreviewUrl ? (
             <button
               type="button"
-              onClick={onOpenLarge3D}
+              onClick={() => {
+                onOpenLarge3D?.();
+                setIsLargeViewerOpen(true);
+              }}
               aria-label="Open large 3D preview"
               className="text-white/85 hover:text-white p-1 border border-white/30 bg-black/25 text-xs font-mono cursor-pointer"
             >
@@ -383,6 +404,18 @@ export function ProjectMediaDropzone({
             </div>
           ) : activeTab === "3d" && threeDFile ? (
             <div className="w-full space-y-3 font-mono text-xs bg-black/40 border border-white/25 p-3">
+              {threeDPreviewUrl && (
+                <ModelViewer
+                  modelUrl={threeDPreviewUrl}
+                  fallbackImageUrl={imagePreviewUrl}
+                  mode="free"
+                  initialRotation={threeDConfig.initialRotation}
+                  enableExplodedView={threeDConfig.enableExplodedView}
+                  onCurrentRotationChange={setCapturedRotation}
+                  className="h-36 w-full border border-white/25"
+                />
+              )}
+
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-eva-lime font-bold">
                   {`GLB Staged: ${threeDFile.name} (${formatFileSize(threeDFile.size)})`}
@@ -407,28 +440,44 @@ export function ProjectMediaDropzone({
                 </div>
               </div>
 
-              {/* Minimal 3D metadata controls for initial upload */}
+              {/* 3D metadata controls for initial upload */}
               <div className="pt-2 border-t border-white/15 space-y-2">
-                <label className="inline-flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={threeDConfig.enableExplodedView}
-                    onChange={(e) =>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={threeDConfig.enableExplodedView}
+                      onChange={(e) =>
+                        onThreeDConfigChange({
+                          ...threeDConfig,
+                          enableExplodedView: e.target.checked,
+                        })
+                      }
+                      disabled={disabled}
+                      className="accent-eva-teal"
+                    />
+                    <span>exploded view</span>
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() =>
                       onThreeDConfigChange({
                         ...threeDConfig,
-                        enableExplodedView: e.target.checked,
+                        initialRotation: capturedRotation,
                       })
                     }
                     disabled={disabled}
-                    className="accent-eva-teal"
-                  />
-                  <span>Enable Exploded View</span>
-                </label>
+                    className="px-2 py-0.5 bg-white/10 hover:bg-white/20 border border-white/40 text-white text-[11px] cursor-pointer disabled:opacity-45"
+                  >
+                    use current view
+                  </button>
+                </div>
 
                 <div className="grid grid-cols-3 gap-2">
                   {(["X", "Y", "Z"] as const).map((axis, idx) => (
                     <label key={axis} className="block text-[10px] text-white/75">
-                      Rot {axis} (rad)
+                      {`Rot ${axis} (rad)`}
                       <input
                         type="number"
                         step="0.05"
@@ -608,6 +657,22 @@ export function ProjectMediaDropzone({
           </div>
         )}
       </div>
+
+      {threeDFile && threeDPreviewUrl && (
+        <Large3DViewerModal
+          isOpen={isLargeViewerOpen}
+          modelUrl={threeDPreviewUrl}
+          filename={threeDFile.name}
+          fallbackImageUrl={imagePreviewUrl}
+          initialRotation={threeDConfig.initialRotation}
+          enableExplodedView={threeDConfig.enableExplodedView}
+          onClose={() => setIsLargeViewerOpen(false)}
+          onReplaceFile={(file) => {
+            onThreeDSelect(file);
+            setIsLargeViewerOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }
