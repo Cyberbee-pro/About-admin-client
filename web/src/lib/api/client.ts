@@ -109,7 +109,9 @@ export async function apiClient<T>(endpoint: string, options: RequestOptions = {
     }
   }
 
-  const timeoutMs = options.timeoutMs ?? 10000;
+  const isFormDataBody =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+  const timeoutMs = options.timeoutMs ?? (isFormDataBody ? 180000 : 10000);
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
   const signal = options.signal
     ? (typeof AbortSignal.any === "function"

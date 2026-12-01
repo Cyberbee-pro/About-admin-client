@@ -8,11 +8,13 @@ import {
   Project,
   ProjectHost,
   ProjectStatus,
+  SocialLink,
 } from "@/lib/api/types";
 
 export { formatCertificateDate, isValidCredentialUrl, parseDateInput };
 
-export const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
+export const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB (Multer backend limit)
+export const CLOUDINARY_FREE_IMAGE_RAW_MAX_BYTES = 10 * 1024 * 1024; // 10 MB (10,485,760 B Cloudinary Free cap)
 export const MAX_GALLERY_BATCH = 10;
 export const MAX_GALLERY_ITEMS = 30;
 export const MAX_GALLERY_TAGS = 8;
@@ -406,4 +408,166 @@ export function buildThreeDModelUpdatePayload(
     initialRotation: settings.initialRotation,
     enableExplodedView: settings.enableExplodedView,
   };
+}
+
+/**
+ * Formats an optional ISO/Date string for dd/mm/yyyy text inputs (returns "" when null/empty).
+ */
+export function formatDateForInput(dateInput?: string | Date | null): string {
+  return formatProjectDate(dateInput, "");
+}
+
+/**
+ * Splits a multi-line changelog textarea into trimmed non-empty string entries.
+ */
+export function parseChangelogLines(raw: string): string[] {
+  return raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Joins backend changelog entries into a newline-separated string for textarea editing.
+ */
+export function formatChangelogLines(entries?: string[] | null): string {
+  if (!Array.isArray(entries)) return "";
+  return entries.join("\n");
+}
+
+/**
+ * Normalizes and validates social link rows across Project and Version forms.
+ */
+export function validateSocialLinks(
+  links: SocialLink[]
+): { isValid: boolean; links: SocialLink[]; error?: string } {
+  const normalized: SocialLink[] = [];
+  for (const link of links) {
+    const platform = link.platform.trim();
+    const url = link.url.trim();
+    if (!platform && !url) continue;
+    if (!platform || !url || !isValidCredentialUrl(url)) {
+      return {
+        isValid: false,
+        links: normalized,
+        error: "Each social link requires a platform name and a valid http:// or https:// URL.",
+      };
+    }
+    normalized.push({ platform, url });
+  }
+  return { isValid: true, links: normalized };
+}
+
+export interface VersionFormValidationInput {
+  versionTag: string;
+  startDateInput: string;
+  endDateInput: string;
+  isOngoing: boolean;
+  githubLink?: string;
+  deployedLink?: string;
+}
+
+export function validateVersionForm(
+  input: VersionFormValidationInput
+): {
+  isValid: boolean;
+  error: string | null;
+  field?: string;
+  startDateIso?: string | null;
+  endDateIso?: string | null;
+} {
+  if (!input.versionTag.trim()) {
+    return { isValid: false, error: "Version Tag is required.", field: "versionTag" };
+  }
+
+  let startDateIso: string | null = null;
+  if (input.startDateInput.trim()) {
+    const startParsed = parseDateInput(input.startDateInput);
+    if (!startParsed.isValid || !startParsed.isoString) {
+      return {
+        isValid: false,
+        error: startParsed.error || "Invalid start date (dd/mm/yyyy).",
+        field: "startDate",
+      };
+    }
+    startDateIso = startParsed.isoString;
+  }
+
+  let endDateIso: string | null = null;
+  if (!input.isOngoing && input.endDateInput.trim()) {
+    const endParsed = parseDateInput(input.endDateInput);
+    if (!endParsed.isValid || !endParsed.isoString) {
+      return {
+        isValid: false,
+        error: endParsed.error || "Invalid end date (dd/mm/yyyy).",
+        field: "endDate",
+      };
+    }
+    endDateIso = endParsed.isoString;
+    if (
+      startDateIso &&
+      new Date(endDateIso).getTime() < new Date(startDateIso).getTime()
+    ) {
+      return {
+        isValid: false,
+        error: "End date cannot be earlier than start date.",
+        field: "endDate",
+      };
+    }
+  }
+
+  if (input.githubLink && input.githubLink.trim() && !isValidCredentialUrl(input.githubLink)) {
+    return {
+      isValid: false,
+      error: "GitHub link must be a valid http:// or https:// URL.",
+      field: "githubLink",
+    };
+  }
+
+  if (input.deployedLink && input.deployedLink.trim() && !isValidCredentialUrl(input.deployedLink)) {
+    return {
+      isValid: false,
+      error: "Deployed link must be a valid http:// or https:// URL.",
+      field: "deployedLink",
+    };
+  }
+
+  return { isValid: true, error: null, startDateIso, endDateIso };
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/**
+ * Checks whether an image or raw (.glb) file exceeds Cloudinary Free Tier's 10 MB cap.
+ */
+export function getCloudinarySizeWarning(
+  file: Pick<File, "name" | "size"> | null | undefined,
+  kind: "image" | "3d" | "gallery"
+): string | null {
+  if (!file || file.size <= CLOUDINARY_FREE_IMAGE_RAW_MAX_BYTES) return null;
+  const assetKind = kind === "3d" ? "raw (.glb)" : "image";
+  return `"${file.name}" is ${formatFileSize(file.size)}, which exceeds Cloudinary Free tier's 10.0 MB cap for ${assetKind} uploads (10,485,760 B). Compress under 10 MB or upgrade Cloudinary storage before submitting.`;
+}
+
+/**
+ * Formats raw Cloudinary size rejection strings ("File size too large. Got X. Maximum is Y.")
+ * into readable MB figures.
+ */
+export function formatUploadErrorMessage(message: string): string {
+  const match = /File size too large\.\s*Got\s+(\d+)\.\s*Maximum is\s+(\d+)\.?/i.exec(message);
+  if (!match) return message;
+  const gotBytes = Number(match[1]);
+  const maxBytes = Number(match[2]);
+  return `Upload rejected by Cloudinary storage: file is ${formatFileSize(
+    gotBytes
+  )} (${gotBytes.toLocaleString("en-US")} B), maximum allowed is ${formatFileSize(
+    maxBytes
+  )} (${maxBytes.toLocaleString("en-US")} B) for image/raw (.glb) uploads. Compress the asset under ${formatFileSize(
+    maxBytes
+  )} or upgrade your Cloudinary plan.`;
 }

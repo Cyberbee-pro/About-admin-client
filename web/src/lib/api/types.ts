@@ -213,8 +213,9 @@ export interface CreateVersionInput {
 }
 
 export type UpdateVersionInput = Partial<
-  Omit<CreateVersionInput, "galleryMeta" | "host">
+  Omit<CreateVersionInput, "galleryMeta" | "host" | "status">
 > & {
+  status?: ProjectStatus | "" | null;
   host?: ProjectHost | "" | null;
   endDate?: string | null;
   startDate?: string | null;
