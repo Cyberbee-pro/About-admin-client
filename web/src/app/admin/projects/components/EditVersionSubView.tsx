@@ -12,6 +12,7 @@ import {
 } from "@/lib/api/types";
 import {
   appendProjectVersion,
+  getProjectBySlug,
   updateProjectVersion,
 } from "@/lib/api/projectService";
 import {
@@ -23,6 +24,7 @@ import {
 import {
   formatChangelogLines,
   formatDateForInput,
+  formatUploadErrorMessage,
   parseChangelogLines,
   parseDateInput,
   PROJECT_STATUS_OPTIONS,
@@ -229,12 +231,17 @@ export function EditVersionSubView({
               : undefined,
         };
         const res = await appendProjectVersion(project.slug, createPayload, files);
-        if (res.data) {
-          const createdVer = (res.data.versions || []).find(
+        let updatedProject = res.data;
+        if (!updatedProject || !Array.isArray(updatedProject.versions)) {
+          const fresh = await getProjectBySlug(project.slug, { admin: true });
+          updatedProject = fresh.data;
+        }
+        if (updatedProject) {
+          const createdVer = (updatedProject.versions || []).find(
             (v) => v.versionTag === versionTag.trim()
           );
           onDirtyChange(false);
-          await onSaved(res.data, createdVer?._id);
+          await onSaved(updatedProject, createdVer?._id);
           onNotice({
             type: "success",
             message: `Version "${versionTag.trim()}" created.`,
@@ -245,7 +252,8 @@ export function EditVersionSubView({
         const updatePayload: UpdateVersionInput = {
           versionTag: versionTag.trim(),
           changelog,
-          status: status || null,
+          // Backend returns 400 if version status is cleared with ""; omit when unset
+          status: status || undefined,
           isLatest,
           startDate: startParsed?.isoString ?? "",
           endDate: isOngoing ? "" : endParsed?.isoString ?? "",
@@ -265,9 +273,14 @@ export function EditVersionSubView({
           updatePayload,
           files
         );
-        if (res.data) {
+        let updatedProject = res.data;
+        if (!updatedProject || !Array.isArray(updatedProject.versions)) {
+          const fresh = await getProjectBySlug(project.slug, { admin: true });
+          updatedProject = fresh.data;
+        }
+        if (updatedProject) {
           onDirtyChange(false);
-          await onSaved(res.data, version._id);
+          await onSaved(updatedProject, version._id);
           onNotice({
             type: "success",
             message: `Version "${versionTag.trim()}" updated.`,
@@ -275,8 +288,9 @@ export function EditVersionSubView({
         }
       }
     } catch (err) {
-      const msg =
+      const rawMsg =
         err instanceof Error ? err.message : "Failed to save version.";
+      const msg = formatUploadErrorMessage(rawMsg);
       setFormError(msg);
       onNotice({ type: "error", message: msg });
     } finally {
@@ -285,9 +299,9 @@ export function EditVersionSubView({
   };
 
   return (
-    <div className="flex flex-col flex-1 min-h-0" data-testid="edit-version-subview">
+    <div className="space-y-6" data-testid="edit-version-subview">
       {/* Header matching edit projects ver.png */}
-      <div className="px-6 sm:px-8 pt-6 pb-4 shrink-0 border-b border-white/15">
+      <div className="pb-4 border-b border-white/15">
         <h2
           id="edit-project-heading"
           className="text-2xl sm:text-3xl font-exo2 font-normal tracking-wide text-white"
@@ -306,8 +320,8 @@ export function EditVersionSubView({
         )}
       </div>
 
-      {/* Scrollable Body */}
-      <div className="flex-1 overflow-y-auto eva-custom-scrollbar px-6 sm:px-8 py-6 space-y-8 pb-20">
+      {/* Body (scrolling handled by SideDrawer) */}
+      <div className="space-y-8 pb-4">
         <form onSubmit={handleSubmit} noValidate className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left Column Fields */}

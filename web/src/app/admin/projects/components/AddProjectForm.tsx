@@ -11,6 +11,7 @@ import {
 } from "../contracts";
 import {
   deriveProjectSlug,
+  formatUploadErrorMessage,
   parseDateInput,
   PROJECT_STATUS_OPTIONS,
   validateGalleryCaption,
@@ -286,8 +287,9 @@ export function AddProjectForm({
       await onSuccess();
       onSuccessNotice("Project created successfully.");
     } catch (err) {
-      const msg =
+      const rawMsg =
         err instanceof Error ? err.message : "Failed to create project.";
+      const msg = formatUploadErrorMessage(rawMsg);
       setFormError(msg);
       onErrorNotice(msg);
     } finally {

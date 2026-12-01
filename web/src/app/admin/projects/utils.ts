@@ -554,6 +554,23 @@ export function getCloudinarySizeWarning(
   return `"${file.name}" is ${formatFileSize(file.size)}, which exceeds Cloudinary Free tier's 10.0 MB cap for ${assetKind} uploads (10,485,760 B). Compress under 10 MB or upgrade Cloudinary storage before submitting.`;
 }
 
+export function collectCloudinarySizeWarnings(params: {
+  imageFile?: Pick<File, "name" | "size"> | null;
+  threeDFile?: Pick<File, "name" | "size"> | null;
+  galleryFiles?: Array<Pick<File, "name" | "size">>;
+}): string[] {
+  const warnings: string[] = [];
+  const imgWarn = getCloudinarySizeWarning(params.imageFile, "image");
+  if (imgWarn) warnings.push(imgWarn);
+  const threeDWarn = getCloudinarySizeWarning(params.threeDFile, "3d");
+  if (threeDWarn) warnings.push(threeDWarn);
+  for (const gf of params.galleryFiles ?? []) {
+    const gWarn = getCloudinarySizeWarning(gf, "gallery");
+    if (gWarn) warnings.push(gWarn);
+  }
+  return warnings;
+}
+
 /**
  * Formats raw Cloudinary size rejection strings ("File size too large. Got X. Maximum is Y.")
  * into readable MB figures.

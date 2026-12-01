@@ -790,10 +790,13 @@ function EditProjectDrawerInner({
             onSelectSiblingVersion={(ver) => handleSwitchToVersion(ver)}
             onDeleteVersion={(ver) => setDeleteVersionTarget(ver)}
             onSaved={async (updated, savedId) => {
-              if (savedId) {
+              const wasCreating = activeView.versionId === null;
+              await onProjectUpdated(updated);
+              if (wasCreating) {
+                setActiveView({ type: "base" });
+              } else if (savedId) {
                 setActiveView({ type: "version", versionId: savedId });
               }
-              await onProjectUpdated(updated);
             }}
             onDirtyChange={setIsDirty}
             onNotice={onNotice}
@@ -823,7 +826,7 @@ export function EditProjectDrawer(props: EditProjectDrawerProps) {
         onClose={props.onClose}
         ariaLabel="Edit Project Drawer"
         hazardStripe={true}
-        panelClassName="w-full max-w-[960px] flex flex-col bg-eva-purple text-white"
+        panelClassName="w-full lg:max-w-[960px] flex flex-col bg-eva-purple text-white"
       />
     );
   }

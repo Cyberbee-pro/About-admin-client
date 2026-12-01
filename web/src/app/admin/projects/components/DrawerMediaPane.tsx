@@ -4,7 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { GalleryImage, ThreeDModelConfig } from "@/lib/api/types";
 import { MediaPaneMode, ProjectMediaTab, StagedGalleryEntry } from "../contracts";
 import {
+  collectCloudinarySizeWarnings,
   deriveFilenameFromUrl,
+  formatFileSize,
   MAX_GALLERY_BATCH,
   MAX_GALLERY_CAPTION_LENGTH,
   MAX_GALLERY_TAGS,
@@ -207,6 +209,15 @@ export function DrawerMediaPane({
 
   const displayImageUrl = stagedImagePreview || imageUrl || null;
   const displayVideoUrl = stagedVideoPreview || videoUrl || null;
+  const sizeWarnings = useMemo(
+    () =>
+      collectCloudinarySizeWarnings({
+        imageFile: stagedImage,
+        threeDFile: stagedThreeD,
+        galleryFiles: stagedGallery.map((g) => g.file),
+      }),
+    [stagedImage, stagedThreeD, stagedGallery]
+  );
   const openTargetUrl =
     activeTab === "image"
       ? displayImageUrl
@@ -463,7 +474,9 @@ export function DrawerMediaPane({
 
                 {activeTab === "image" && stagedImage && (
                   <div className="flex items-center gap-2 font-mono text-xs bg-black/40 px-2.5 py-1 border border-white/25">
-                    <span className="truncate max-w-[180px]">Staged: {stagedImage.name}</span>
+                    <span className="truncate max-w-[180px]">
+                      {`Staged: ${stagedImage.name} (${formatFileSize(stagedImage.size)})`}
+                    </span>
                     <button
                       type="button"
                       onClick={() => onStageImage(null)}
@@ -477,7 +490,9 @@ export function DrawerMediaPane({
 
                 {activeTab === "video" && stagedVideo && (
                   <div className="flex items-center gap-2 font-mono text-xs bg-black/40 px-2.5 py-1 border border-white/25">
-                    <span className="truncate max-w-[180px]">Staged: {stagedVideo.name}</span>
+                    <span className="truncate max-w-[180px]">
+                      {`Staged: ${stagedVideo.name} (${formatFileSize(stagedVideo.size)})`}
+                    </span>
                     <button
                       type="button"
                       onClick={() => onStageVideo(null)}
@@ -493,7 +508,9 @@ export function DrawerMediaPane({
                   <div className="w-full space-y-2 font-mono text-xs">
                     {stagedThreeD && (
                       <div className="flex items-center justify-between bg-black/40 px-2.5 py-1 border border-eva-lime/50">
-                        <span className="truncate text-eva-lime">Staged: {stagedThreeD.name}</span>
+                        <span className="truncate text-eva-lime">
+                          {`Staged: ${stagedThreeD.name} (${formatFileSize(stagedThreeD.size)})`}
+                        </span>
                         <button
                           type="button"
                           onClick={() => onStageThreeD(null)}
@@ -631,6 +648,18 @@ export function DrawerMediaPane({
                 )}
               </>
             )}
+          </div>
+        )}
+
+        {sizeWarnings.length > 0 && (
+          <div
+            role="status"
+            data-testid="drawer-cloudinary-size-warning"
+            className="mt-2 px-2 py-1 bg-black/85 border border-eva-orange text-eva-orange font-mono text-[11px] space-y-1"
+          >
+            {sizeWarnings.map((warn, idx) => (
+              <div key={idx}>{warn}</div>
+            ))}
           </div>
         )}
 

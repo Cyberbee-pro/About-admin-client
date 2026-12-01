@@ -10,13 +10,18 @@ import {
   updateProject,
   updateProjectVersion,
 } from "@/lib/api/projectService";
+import { HeaderTitle } from "@/components/admin/HeaderTitle";
+import { ProjectMediaDropzone } from "@/app/admin/projects/components/ProjectMediaDropzone";
 import { EditProjectDrawer } from "@/app/admin/projects/components/EditProjectDrawer";
 import { EditVersionSubView } from "@/app/admin/projects/components/EditVersionSubView";
 import { VersionRowsList } from "@/app/admin/projects/components/VersionRowsList";
 import {
   buildThreeDModelUpdatePayload,
+  collectCloudinarySizeWarnings,
   formatChangelogLines,
   formatDateForInput,
+  formatFileSize,
+  formatUploadErrorMessage,
   parseChangelogLines,
   validateSocialLinks,
   validateVersionForm,
@@ -203,6 +208,53 @@ describe("Projects Admin Phase 3a (EditProjectDrawer & EditVersionSubView)", () 
       ]);
       assert.equal(ok.isValid, true);
       assert.equal(ok.links.length, 1);
+    });
+
+    test("HeaderTitle stays h-16 shrink-0 so SideDrawer top-16 aligns flush without top clipping", () => {
+      const html = renderToString(
+        React.createElement(HeaderTitle, {
+          breadcrumbs: ["Dashboard", "Projects"],
+        })
+      );
+      assert.ok(html.includes("h-16 shrink-0"));
+    });
+
+    test("size utilities format bytes cleanly, warn on >10MB image/glb files, and translate Cloudinary rejections", () => {
+      assert.equal(formatFileSize(28584128), "27.3 MB");
+
+      const bigGlb = { name: "macroboard.glb", size: 28584128 } as File;
+      const warnings = collectCloudinarySizeWarnings({ threeDFile: bigGlb });
+      assert.equal(warnings.length, 1);
+      assert.ok(warnings[0].includes("27.3 MB"));
+      assert.ok(warnings[0].includes("10.0 MB"));
+
+      const dropzoneHtml = renderToString(
+        React.createElement(ProjectMediaDropzone, {
+          activeTab: "3d",
+          onTabChange: () => {},
+          imageFile: null,
+          videoFile: null,
+          threeDFile: bigGlb,
+          galleryFiles: [],
+          threeDConfig: { initialRotation: [0, 0, 0], enableExplodedView: false },
+          onImageSelect: () => {},
+          onVideoSelect: () => {},
+          onThreeDSelect: () => {},
+          onThreeDConfigChange: () => {},
+          onGalleryAdd: () => {},
+          onGalleryRemove: () => {},
+          onGalleryMetaChange: () => {},
+        })
+      );
+      assert.ok(dropzoneHtml.includes('data-testid="cloudinary-size-warning"'));
+      assert.ok(dropzoneHtml.includes("macroboard.glb (27.3 MB)"));
+
+      const friendlyErr = formatUploadErrorMessage(
+        "File size too large. Got 28584128. Maximum is 10485760."
+      );
+      assert.ok(friendlyErr.includes("27.3 MB"));
+      assert.ok(friendlyErr.includes("10.0 MB"));
+      assert.ok(friendlyErr.includes("Cloudinary storage"));
     });
   });
 

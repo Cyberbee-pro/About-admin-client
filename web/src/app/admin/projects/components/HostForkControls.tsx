@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import { Person } from "@/lib/api/types";
 import { HostForkControlsProps } from "../contracts";
 import { InlineCreatePersonForm } from "./PeoplePicker";
@@ -23,6 +23,7 @@ export function HostForkControls({
   onPersonCreated,
   disabled = false,
 }: HostForkControlsProps) {
+  const forkedInputId = useId();
   const [showCreatePerson, setShowCreatePerson] = useState(false);
 
   const peopleById = useMemo(() => {
@@ -193,11 +194,11 @@ export function HostForkControls({
       {/* Row 2: forked from [url] */}
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2 text-xs font-mono">
-          <label htmlFor="project-forked-from" className="text-white/85 shrink-0">
+          <label htmlFor={forkedInputId} className="text-white/85 shrink-0">
             forked from:
           </label>
           <input
-            id="project-forked-from"
+            id={forkedInputId}
             type="url"
             value={forkedFrom}
             onChange={(e) => onForkedFromChange(e.target.value)}

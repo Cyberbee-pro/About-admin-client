@@ -5,6 +5,7 @@ import { Person, ProjectContributorInput } from "@/lib/api/types";
 import { createPerson } from "@/lib/api/peopleService";
 import { PeoplePickerProps } from "../contracts";
 import {
+  formatUploadErrorMessage,
   isValidCredentialUrl,
   MAX_CONTRIBUTOR_ROLE_LENGTH,
   validateProjectImageFile,
@@ -83,7 +84,9 @@ export function InlineCreatePersonForm({
         onCreated(res.data);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create person.");
+      const rawMsg =
+        err instanceof Error ? err.message : "Failed to create person.";
+      setError(formatUploadErrorMessage(rawMsg));
     } finally {
       setIsSaving(false);
     }

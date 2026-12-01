@@ -3,6 +3,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ProjectMediaDropzoneProps, ProjectMediaTab } from "../contracts";
 import {
+  collectCloudinarySizeWarnings,
+  formatFileSize,
   MAX_GALLERY_BATCH,
   MAX_GALLERY_CAPTION_LENGTH,
   MAX_GALLERY_TAGS,
@@ -190,6 +192,15 @@ export function ProjectMediaDropzone({
   };
 
   const displayedError = localError || error;
+  const sizeWarnings = useMemo(
+    () =>
+      collectCloudinarySizeWarnings({
+        imageFile,
+        threeDFile,
+        galleryFiles: galleryFiles.map((g) => g.file),
+      }),
+    [imageFile, threeDFile, galleryFiles]
+  );
   const expandUrl =
     activeTab === "image"
       ? imagePreviewUrl
@@ -274,11 +285,11 @@ export function ProjectMediaDropzone({
         {/* Top Bar Inside Dropzone: Tab Status & Expand Icon */}
         <div className="flex items-center justify-between gap-2 z-10">
           <span className="font-mono text-[11px] uppercase tracking-wider text-white/80">
-            {activeTab === "image" && "Cover Image (Required • Max 100MB)"}
+            {activeTab === "image" && "Cover Image (Required • <=10MB Free / 100MB max)"}
             {activeTab === "video" && "Demo Video (Optional • Max 100MB)"}
-            {activeTab === "3d" && "3D Model (.glb only • Max 100MB)"}
+            {activeTab === "3d" && "3D Model (.glb only • <=10MB Free / 100MB max)"}
             {activeTab === "gallery" &&
-              `Gallery Images (Up to ${MAX_GALLERY_BATCH}/upload • ${galleryFiles.length}/30)`}
+              `Gallery Images (${MAX_GALLERY_BATCH}/upload • ${galleryFiles.length}/30 • <=10MB Free)`}
           </span>
 
           {expandUrl ? (
@@ -320,7 +331,9 @@ export function ProjectMediaDropzone({
                 className="mx-auto max-h-40 object-contain border border-white/30 bg-black/40"
               />
               <div className="flex items-center justify-center gap-2 font-mono text-xs">
-                <span className="truncate max-w-[220px]">{imageFile.name}</span>
+                <span className="truncate max-w-[220px]">
+                  {`${imageFile.name} (${formatFileSize(imageFile.size)})`}
+                </span>
                 <button
                   type="button"
                   onClick={handleOpenPicker}
@@ -347,7 +360,9 @@ export function ProjectMediaDropzone({
                 className="mx-auto max-h-40 w-full bg-black border border-white/30"
               />
               <div className="flex items-center justify-center gap-2 font-mono text-xs">
-                <span className="truncate max-w-[220px]">{videoFile.name}</span>
+                <span className="truncate max-w-[220px]">
+                  {`${videoFile.name} (${formatFileSize(videoFile.size)})`}
+                </span>
                 <button
                   type="button"
                   onClick={handleOpenPicker}
@@ -370,7 +385,7 @@ export function ProjectMediaDropzone({
             <div className="w-full space-y-3 font-mono text-xs bg-black/40 border border-white/25 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-eva-lime font-bold">
-                  GLB Staged: {threeDFile.name}
+                  {`GLB Staged: ${threeDFile.name} (${formatFileSize(threeDFile.size)})`}
                 </span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
@@ -566,6 +581,19 @@ export function ProjectMediaDropzone({
                   )}
                 </div>
               </div>
+            ))}
+          </div>
+        )}
+
+        {/* Pre-Upload Cloudinary Free Tier Size Warning */}
+        {sizeWarnings.length > 0 && (
+          <div
+            role="status"
+            data-testid="cloudinary-size-warning"
+            className="mt-2 px-2.5 py-1.5 bg-black/85 border border-eva-orange text-eva-orange font-mono text-[11px] space-y-1"
+          >
+            {sizeWarnings.map((warn, idx) => (
+              <div key={idx}>{warn}</div>
             ))}
           </div>
         )}
