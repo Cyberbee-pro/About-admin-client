@@ -153,7 +153,10 @@ async function handleAdminProxy(
       }
     }
 
-    const timeoutSignal = AbortSignal.timeout(15000);
+    const isMultipart = Boolean(
+      contentType && contentType.toLowerCase().includes("multipart/form-data")
+    );
+    const timeoutSignal = AbortSignal.timeout(isMultipart ? 180000 : 15000);
 
     const response = await fetch(targetUrl, {
       method: request.method,

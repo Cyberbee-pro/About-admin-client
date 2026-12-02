@@ -4,7 +4,16 @@ import React from "react";
 
 export interface DeleteConfirmModalProps {
   isOpen: boolean;
-  itemType: "skill" | "achievement" | "certificate" | "experience" | "position";
+  itemType:
+    | "skill"
+    | "achievement"
+    | "certificate"
+    | "experience"
+    | "position"
+    | "project"
+    | "version"
+    | "gallery image"
+    | "person";
   itemName: string;
   onConfirm: () => void;
   onCancel: () => void;
@@ -51,7 +60,11 @@ export function DeleteConfirmModal({
           <span className="text-white font-semibold">&quot;{itemName}&quot;</span>? This
           operation cannot be undone and purges the document from active database
           indices.
-          {itemType === "experience" && (
+          {(itemType === "experience" ||
+            itemType === "project" ||
+            itemType === "version" ||
+            itemType === "gallery image" ||
+            itemType === "person") && (
             <span className="block mt-2 text-white/60">
               Note: Uploaded assets in Cloudinary are retained.
             </span>
