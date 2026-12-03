@@ -684,3 +684,202 @@ export function writePersistedLogsViewMode(mode: LogsViewMode): void {
     // Ignore storage errors
   }
 }
+
+export interface CatalogEndpointDef {
+  method: string;
+  path: string;
+}
+
+/**
+ * Verified `about-core` endpoint catalog from `.agents/backend mem/API_HANDOFF.md` (§3).
+ */
+export const ABOUT_CORE_ENDPOINT_CATALOG: ReadonlyArray<CatalogEndpointDef> = [
+  { method: "GET", path: "/health" },
+  { method: "GET", path: "/api/v1/health" },
+  { method: "GET", path: "/api/v1/projects" },
+  { method: "GET", path: "/api/v1/projects/categories" },
+  { method: "GET", path: "/api/v1/projects/:slug" },
+  { method: "POST", path: "/api/v1/projects" },
+  { method: "PUT", path: "/api/v1/projects/:id" },
+  { method: "DELETE", path: "/api/v1/projects/:id" },
+  { method: "GET", path: "/api/v1/admin/projects" },
+  { method: "POST", path: "/api/v1/projects/:slug/versions" },
+  { method: "PUT", path: "/api/v1/projects/:slug/versions/:versionId" },
+  { method: "DELETE", path: "/api/v1/projects/:slug/versions/:versionId" },
+  { method: "POST", path: "/api/v1/projects/:slug/gallery" },
+  { method: "PUT", path: "/api/v1/projects/:slug/gallery/order" },
+  { method: "PUT", path: "/api/v1/projects/:slug/gallery/:imageId" },
+  { method: "DELETE", path: "/api/v1/projects/:slug/gallery/:imageId" },
+  { method: "POST", path: "/api/v1/projects/:slug/versions/:versionId/gallery" },
+  { method: "PUT", path: "/api/v1/projects/:slug/versions/:versionId/gallery/order" },
+  { method: "PUT", path: "/api/v1/projects/:slug/versions/:versionId/gallery/:imageId" },
+  { method: "DELETE", path: "/api/v1/projects/:slug/versions/:versionId/gallery/:imageId" },
+  { method: "GET", path: "/api/v1/people" },
+  { method: "GET", path: "/api/v1/people/:id" },
+  { method: "POST", path: "/api/v1/people" },
+  { method: "PUT", path: "/api/v1/people/:id" },
+  { method: "DELETE", path: "/api/v1/people/:id" },
+  { method: "GET", path: "/api/v1/skills" },
+  { method: "GET", path: "/api/v1/skills/:id" },
+  { method: "POST", path: "/api/v1/skills" },
+  { method: "PUT", path: "/api/v1/skills/:id" },
+  { method: "DELETE", path: "/api/v1/skills/:id" },
+  { method: "GET", path: "/api/v1/certificates" },
+  { method: "GET", path: "/api/v1/certificates/:id" },
+  { method: "POST", path: "/api/v1/certificates" },
+  { method: "PUT", path: "/api/v1/certificates/:id" },
+  { method: "DELETE", path: "/api/v1/certificates/:id" },
+  { method: "GET", path: "/api/v1/achievements" },
+  { method: "GET", path: "/api/v1/achievements/:id" },
+  { method: "POST", path: "/api/v1/achievements" },
+  { method: "PUT", path: "/api/v1/achievements/:id" },
+  { method: "DELETE", path: "/api/v1/achievements/:id" },
+  { method: "GET", path: "/api/v1/experiences" },
+  { method: "GET", path: "/api/v1/experiences/:id" },
+  { method: "POST", path: "/api/v1/experiences" },
+  { method: "POST", path: "/api/v1/experiences/:organization/positions" },
+  { method: "PUT", path: "/api/v1/experiences/:id" },
+  { method: "DELETE", path: "/api/v1/experiences/:id" },
+  { method: "GET", path: "/api/v1/config" },
+  { method: "POST", path: "/api/v1/config" },
+  { method: "PUT", path: "/api/v1/config" },
+  { method: "POST", path: "/api/v1/config/resume" },
+  { method: "GET", path: "/api/v1/admin/logs" },
+];
+
+export interface ApiVisitSummaryItem {
+  routeKey: string; // e.g. "GET /api/v1/projects/:slug"
+  visits: number;
+}
+
+export interface DailyTelemetrySummary {
+  errRate: string; // e.g. "1.42"
+  errCount: number;
+  successRate: string; // e.g. "98.58"
+  successCount: number;
+  requests: number;
+  uniqueVisitors: number;
+  visitedApis: ApiVisitSummaryItem[];
+  unvisitedApis: string[];
+}
+
+function splitPathSegments(pathStr: string): string[] {
+  const withoutQuery = pathStr.split("?")[0] || "/";
+  const trimmed =
+    withoutQuery.length > 1 ? withoutQuery.replace(/\/+$/, "") : withoutQuery;
+  if (trimmed === "/") return [];
+  return trimmed.split("/").filter(Boolean);
+}
+
+/**
+ * Strips query parameters and matches incoming `(method, endpoint)` against the verified
+ * `about-core` endpoint catalog (preferring static segments over `:param` wildcards).
+ */
+export function normalizeEndpointToCatalogRoute(
+  method: string,
+  endpoint: string
+): string {
+  const upperMethod = (method || "GET").trim().toUpperCase();
+  const actualSegments = splitPathSegments(endpoint);
+  const strippedPath =
+    actualSegments.length === 0 ? "/" : `/${actualSegments.join("/")}`;
+
+  let bestMatch: { routeKey: string; literalMatches: number } | null = null;
+
+  for (const def of ABOUT_CORE_ENDPOINT_CATALOG) {
+    if (def.method !== upperMethod) continue;
+    const defSegments = splitPathSegments(def.path);
+    if (defSegments.length !== actualSegments.length) continue;
+
+    let literalMatches = 0;
+    let isMatch = true;
+    for (let i = 0; i < defSegments.length; i += 1) {
+      const patternSeg = defSegments[i];
+      const actualSeg = actualSegments[i];
+      if (patternSeg.startsWith(":")) {
+        if (!actualSeg) {
+          isMatch = false;
+          break;
+        }
+      } else if (patternSeg === actualSeg) {
+        literalMatches += 1;
+      } else {
+        isMatch = false;
+        break;
+      }
+    }
+
+    if (isMatch && (!bestMatch || literalMatches > bestMatch.literalMatches)) {
+      bestMatch = {
+        routeKey: `${def.method} ${def.path}`,
+        literalMatches,
+      };
+    }
+  }
+
+  return bestMatch ? bestMatch.routeKey : `${upperMethod} ${strippedPath}`;
+}
+
+/**
+ * Computes Daily Telemetry Summary metrics for a UTC date group without mixing unvisited routes
+ * into `visitedApis`.
+ */
+export function summarizeDailyTelemetry(entries: ILogEntry[]): DailyTelemetrySummary {
+  let requests = 0;
+  let errCount = 0;
+  let successCount = 0;
+  const distinctIps = new Set<string>();
+  const visitCounts = new Map<string, number>();
+
+  for (const entry of entries) {
+    const weight =
+      typeof entry.visits === "number" && Number.isFinite(entry.visits) && entry.visits >= 1
+        ? entry.visits
+        : 1;
+
+    requests += weight;
+    if (entry.level === "ERROR" || entry.statusCode >= 500) {
+      errCount += weight;
+    }
+    if (entry.statusCode < 400) {
+      successCount += weight;
+    }
+    const cleanIp = entry.ip?.trim();
+    if (cleanIp) {
+      distinctIps.add(cleanIp);
+    }
+
+    const routeKey = normalizeEndpointToCatalogRoute(entry.method, entry.endpoint);
+    visitCounts.set(routeKey, (visitCounts.get(routeKey) ?? 0) + weight);
+  }
+
+  const errRate =
+    requests === 0 ? "0.00" : ((errCount / requests) * 100).toFixed(2);
+  const successRate =
+    requests === 0 ? "0.00" : ((successCount / requests) * 100).toFixed(2);
+
+  const visitedApis: ApiVisitSummaryItem[] = Array.from(visitCounts.entries())
+    .map(([routeKey, visits]) => ({ routeKey, visits }))
+    .sort((a, b) =>
+      b.visits !== a.visits ? b.visits - a.visits : a.routeKey.localeCompare(b.routeKey)
+    );
+
+  const unvisitedApis: string[] = [];
+  for (const def of ABOUT_CORE_ENDPOINT_CATALOG) {
+    const key = `${def.method} ${def.path}`;
+    if (!visitCounts.has(key)) {
+      unvisitedApis.push(key);
+    }
+  }
+
+  return {
+    errRate,
+    errCount,
+    successRate,
+    successCount,
+    requests,
+    uniqueVisitors: distinctIps.size,
+    visitedApis,
+    unvisitedApis,
+  };
+}

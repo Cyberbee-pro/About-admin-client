@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ILogEntry } from "@/lib/api/types";
 import {
   formatUtcTimestamp,
@@ -9,6 +9,7 @@ import {
   hasLogStack,
   LogSortOption,
   resolveLogUserAgent,
+  summarizeDailyTelemetry,
 } from "../logsService";
 import {
   getHttpStatusTextClass,
@@ -24,6 +25,7 @@ export interface LogsDetailViewProps {
   isLoadingOlder: boolean;
   onLoadOlder: () => void;
   highlightedLogId?: string | null;
+  defaultCollapsedDates?: string[];
 }
 
 interface LogDayGroup {
@@ -107,13 +109,21 @@ function LogDetailCard({
 
   return (
     <div className="flex items-stretch gap-3">
-      {/* Left vertical MAGI wire + slanted op-ind marker */}
-      <div className="relative w-5 shrink-0 flex flex-col items-center">
-        <div className="w-[1.5px] flex-1 bg-eva-orange/80" aria-hidden="true" />
-        <div className="my-1 shrink-0">
-          <OpIndIcon level={entry.level} statusCode={entry.statusCode} width={16} height={14} />
+      {/* Left vertical MAGI wire + 3x -90deg rotated op-ind marker */}
+      <div className="relative w-12 shrink-0 flex items-center justify-center">
+        <div
+          className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[2px] bg-eva-orange/85"
+          aria-hidden="true"
+        />
+        <div className="relative z-10 shrink-0">
+          <OpIndIcon
+            level={entry.level}
+            statusCode={entry.statusCode}
+            width={48}
+            height={42}
+            rotateDeg={-90}
+          />
         </div>
-        <div className="w-[1.5px] flex-1 bg-eva-orange/80" aria-hidden="true" />
       </div>
 
       {/* Main orange-bordered NERV card */}
@@ -251,6 +261,112 @@ function LogDetailCard({
   );
 }
 
+export function DailyTelemetrySummaryPanel({
+  dateLabel,
+  items,
+  initialApiVisitsOpen = false,
+  initialUnvisitedOpen = false,
+}: {
+  dateLabel: string;
+  items: ILogEntry[];
+  initialApiVisitsOpen?: boolean;
+  initialUnvisitedOpen?: boolean;
+}) {
+  const [apiVisitsOpen, setApiVisitsOpen] = useState(initialApiVisitsOpen);
+  const [unvisitedOpen, setUnvisitedOpen] = useState(initialUnvisitedOpen);
+
+  const summary = useMemo(() => summarizeDailyTelemetry(items), [items]);
+
+  return (
+    <div
+      data-testid={`daily-telemetry-summary-${dateLabel}`}
+      className="ml-0 sm:ml-6 border-[1.5px] border-eva-orange bg-[#0d0d14] p-4 font-mono text-xs sm:text-[13px] space-y-3"
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2 border-b border-eva-orange/30 pb-3">
+        <div>
+          <span className="text-white/70">ERR rate : </span>
+          <span className="text-eva-red font-bold tabular-nums">{`${summary.errRate}%`}</span>
+        </div>
+        <div>
+          <span className="text-white/70">no of errs : </span>
+          <span className="text-eva-red font-bold tabular-nums">{summary.errCount}</span>
+        </div>
+        <div>
+          <span className="text-white/70">success rate : </span>
+          <span className="text-eva-teal font-bold tabular-nums">{`${summary.successRate}%`}</span>
+        </div>
+        <div>
+          <span className="text-white/70">success count : </span>
+          <span className="text-eva-teal font-bold tabular-nums">{summary.successCount}</span>
+        </div>
+        <div>
+          <span className="text-white/70">requests : </span>
+          <span className="text-white font-bold tabular-nums">{summary.requests}</span>
+        </div>
+        <div>
+          <span className="text-white/70">unique visitors : </span>
+          <span className="text-eva-orange font-bold tabular-nums">{summary.uniqueVisitors}</span>
+        </div>
+      </div>
+
+      {/* Expandable visited endpoints summary */}
+      <div className="space-y-1.5">
+        <button
+          type="button"
+          data-testid={`daily-api-visits-toggle-${dateLabel}`}
+          aria-expanded={apiVisitsOpen}
+          onClick={() => setApiVisitsOpen((prev) => !prev)}
+          className="flex items-center gap-2 text-eva-teal hover:text-white cursor-pointer tracking-wide"
+        >
+          <span>{apiVisitsOpen ? "api visits v" : "api visits >"}</span>
+          <span className="text-white/60 text-[11px]">{`(${summary.visitedApis.length})`}</span>
+        </button>
+
+        {apiVisitsOpen && (
+          <ul
+            data-testid={`daily-api-visits-list-${dateLabel}`}
+            className="pl-3 border-l border-eva-teal/45 space-y-1 text-[11px] sm:text-xs text-white/90"
+          >
+            {summary.visitedApis.map((api) => (
+              <li key={api.routeKey} className="break-all">
+                <span>{`${api.routeKey} : `}</span>
+                <span className="text-eva-teal font-bold tabular-nums">{api.visits}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Separate expandable unvisited endpoints catalog summary */}
+      <div className="space-y-1.5">
+        <button
+          type="button"
+          data-testid={`daily-unvisited-apis-toggle-${dateLabel}`}
+          aria-expanded={unvisitedOpen}
+          onClick={() => setUnvisitedOpen((prev) => !prev)}
+          className="flex items-center gap-2 text-eva-orange hover:text-white cursor-pointer tracking-wide"
+        >
+          <span>{unvisitedOpen ? "unvisited apis v" : "unvisited apis >"}</span>
+          <span className="text-white/60 text-[11px]">{`(${summary.unvisitedApis.length})`}</span>
+        </button>
+
+        {unvisitedOpen && (
+          <ul
+            data-testid={`daily-unvisited-apis-list-${dateLabel}`}
+            className="pl-3 border-l border-eva-orange/45 space-y-1 text-[11px] sm:text-xs text-white/75 max-h-48 overflow-y-auto eva-custom-scrollbar pr-2"
+          >
+            {summary.unvisitedApis.map((routeKey) => (
+              <li key={routeKey} className="break-all">
+                {routeKey}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function LogsDetailView({
   logs,
   sortOrder,
@@ -259,8 +375,42 @@ export function LogsDetailView({
   isLoadingOlder,
   onLoadOlder,
   highlightedLogId = null,
+  defaultCollapsedDates = [],
 }: LogsDetailViewProps) {
   const groups = useMemo(() => groupLogsForDetailView(logs, sortOrder), [logs, sortOrder]);
+  const [collapsedDates, setCollapsedDates] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const d of defaultCollapsedDates) {
+      initial[d] = true;
+    }
+    return initial;
+  });
+
+  // Auto-expand collapsed group when jumping to a highlighted log card and scroll into view
+  useEffect(() => {
+    if (!highlightedLogId) return;
+    const targetGroup = groups.find((g) =>
+      g.items.some((item) => item._id === highlightedLogId)
+    );
+    queueMicrotask(() => {
+      if (targetGroup) {
+        setCollapsedDates((prev) =>
+          prev[targetGroup.label] ? { ...prev, [targetGroup.label]: false } : prev
+        );
+      }
+      window.requestAnimationFrame(() => {
+        const selector =
+          typeof CSS !== "undefined" && typeof CSS.escape === "function"
+            ? `[data-log-id="${CSS.escape(highlightedLogId)}"]`
+            : `[data-log-id="${highlightedLogId}"]`;
+        const targetEl = document.querySelector(selector);
+        if (targetEl && typeof targetEl.scrollIntoView === "function") {
+          targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      });
+    });
+  }, [highlightedLogId, groups]);
+
   const hasMorePages = loadedPage < totalPages;
 
   return (
@@ -268,30 +418,51 @@ export function LogsDetailView({
       data-testid="logs-detail-viewport"
       className="h-[calc(100vh-14.5rem)] min-h-[340px] overflow-y-auto eva-custom-scrollbar pr-2 sm:pr-4 space-y-5"
     >
-      {groups.map((group) => (
-        <section key={group.groupKey} className="space-y-2.5">
-          {/* Date(latest) [Count]-------------------------------- divider matching Log - detail.png */}
-          <div className="flex items-center gap-3 font-mono text-sm sm:text-base text-white">
-            <span className="shrink-0 tracking-wide">
-              {`${group.label} [${group.items.length}]`}
-            </span>
-            <div
-              className="flex-1 border-b border-dashed border-white/50"
-              aria-hidden="true"
-            />
-          </div>
-
-          <div className="space-y-2.5">
-            {group.items.map((entry) => (
-              <LogDetailCard
-                key={entry._id}
-                entry={entry}
-                isHighlighted={highlightedLogId === entry._id}
+      {groups.map((group) => {
+        const isCollapsed = Boolean(collapsedDates[group.label]);
+        return (
+          <section key={group.groupKey} className="space-y-2.5">
+            {/* Collapsible Date(latest) [Count]-------------------------------- divider matching Log - detail.png */}
+            <button
+              type="button"
+              aria-expanded={!isCollapsed}
+              data-testid={`date-group-toggle-${group.label}`}
+              onClick={() =>
+                setCollapsedDates((prev) => ({
+                  ...prev,
+                  [group.label]: !prev[group.label],
+                }))
+              }
+              className="w-full flex items-center gap-3 font-mono text-sm sm:text-base text-white hover:text-eva-teal text-left cursor-pointer group"
+            >
+              <span className="shrink-0 tracking-wide flex items-center gap-2">
+                <span className="text-eva-orange group-hover:text-eva-teal">
+                  {isCollapsed ? ">" : "v"}
+                </span>
+                <span>{`${group.label} [${group.items.length}]`}</span>
+              </span>
+              <span
+                className="flex-1 border-b border-dashed border-white/50 group-hover:border-eva-teal/70"
+                aria-hidden="true"
               />
-            ))}
-          </div>
-        </section>
-      ))}
+            </button>
+
+            {isCollapsed ? (
+              <DailyTelemetrySummaryPanel dateLabel={group.label} items={group.items} />
+            ) : (
+              <div className="space-y-2.5">
+                {group.items.map((entry) => (
+                  <LogDetailCard
+                    key={entry._id}
+                    entry={entry}
+                    isHighlighted={highlightedLogId === entry._id}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
 
       {hasMorePages && (
         <div className="pt-2 pb-4 flex justify-center">

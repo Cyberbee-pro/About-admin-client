@@ -109,7 +109,7 @@ export function LogsToolbar({
         />
       </label>
 
-      {/* Right: [FILTER] [SORT] [Switch Mode] matching Log - detail.png */}
+      {/* Right: FILTER SORT Switch Mode */}
       <div ref={controlsRef} className="relative flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
         <div className="relative">
           <button
@@ -126,7 +126,7 @@ export function LogsToolbar({
                 : "border-white/45 bg-black text-white hover:border-eva-orange"
             }`}
           >
-            {activeFilterCount > 0 ? `[FILTER:${activeFilterCount}]` : "[FILTER]"}
+            {activeFilterCount > 0 ? `FILTER (${activeFilterCount})` : "FILTER"}
           </button>
 
           <LogsFilterPopover
@@ -157,7 +157,7 @@ export function LogsToolbar({
                 : "border-white/45 bg-black text-white hover:border-eva-orange"
             }`}
           >
-            [SORT]
+            SORT
           </button>
 
           <LogsSortMenu
@@ -176,7 +176,7 @@ export function LogsToolbar({
           }
           className="px-2.5 py-1 border border-eva-teal/75 bg-black hover:bg-eva-teal hover:text-black text-eva-teal font-mono text-xs sm:text-sm tracking-wide cursor-pointer transition-colors"
         >
-          [Switch Mode]
+          Switch Mode
         </button>
       </div>
     </div>

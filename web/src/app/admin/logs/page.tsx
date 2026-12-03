@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiClientError } from "@/lib/api/client";
+import { ILogEntry } from "@/lib/api/types";
 import { useLatestRequest } from "@/lib/hooks/useLatestRequest";
 import {
   applyClientFiltersAndSort,
@@ -21,6 +22,7 @@ import {
 } from "./logsService";
 import { LogsToolbar } from "./components/LogsToolbar";
 import { LogsDetailView } from "./components/LogsDetailView";
+import { LogsCompactCircuitView } from "./components/LogsCompactCircuitView";
 
 export interface LogsErrorState {
   status?: number;
@@ -59,6 +61,8 @@ export default function AdminLogsPage() {
   const [methodFilter, setMethodFilter] = useState<string>("ALL");
   const [repeatedOnly, setRepeatedOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<LogSortOption>("newest");
+  const [highlightedLogId, setHighlightedLogId] = useState<string | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
 
   const { execute: executeLatestFetch } = useLatestRequest();
 
@@ -144,10 +148,31 @@ export default function AdminLogsPage() {
     return () => controller.stop();
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleToggleViewMode = () => {
     const next: LogsViewMode = viewMode === "detail" ? "compact" : "detail";
     setViewMode(next);
     writePersistedLogsViewMode(next);
+  };
+
+  const handleSelectLogFromCompact = (entry: ILogEntry) => {
+    setHighlightedLogId(entry._id);
+    setViewMode("detail");
+    writePersistedLogsViewMode("detail");
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedLogId((current) => (current === entry._id ? null : current));
+      highlightTimerRef.current = null;
+    }, 2000);
   };
 
   const handleResetFilters = () => {
@@ -190,8 +215,11 @@ export default function AdminLogsPage() {
       <div className="flex-1 flex flex-col px-6 sm:px-8 pt-4 pb-3 gap-3 max-w-[1600px] w-full mx-auto min-h-0">
         {/* Mode tag + count status line matching wireframe context */}
         <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-white/75">
-          <span className="uppercase tracking-wider text-eva-orange">
-            {viewMode === "detail" ? "[Full mode]" : "[Compact mode]"}
+          <span
+            data-testid="logs-mode-pill"
+            className="px-2 py-0.5 border border-eva-orange/55 bg-eva-orange/10 uppercase tracking-wider text-eva-orange"
+          >
+            {viewMode === "detail" ? "FULL MODE" : "COMPACT MODE"}
           </span>
           {dataset && (
             <span className="tabular-nums text-white/70">
@@ -231,7 +259,7 @@ export default function AdminLogsPage() {
                 onClick={() => void loadLogs(serverFilters, true)}
                 className="px-3 py-1 border border-eva-red text-white bg-eva-red/20 hover:bg-eva-red uppercase cursor-pointer"
               >
-                [RETRY]
+                RETRY
               </button>
             )}
           </div>
@@ -262,28 +290,20 @@ export default function AdminLogsPage() {
               onClick={handleResetFilters}
               className="px-3.5 py-1.5 border border-eva-orange text-eva-orange hover:bg-eva-orange hover:text-black text-xs uppercase cursor-pointer"
             >
-              [RESET FILTERS]
+              RESET FILTERS
             </button>
           </div>
         ) : viewMode === "compact" ? (
-          <div
-            data-testid="logs-compact-placeholder"
-            className="flex-1 min-h-[300px] border border-eva-orange/50 bg-[#0d0d14] flex flex-col items-center justify-center gap-3 font-mono text-sm text-white/85 p-6 text-center"
-          >
-            <span className="text-eva-teal uppercase tracking-wider">
-              COMPACT PROCEDURAL CIRCUIT TIMELINE (PHASE 3 PENDING)
-            </span>
-            <span className="text-xs text-white/65">
-              {`${filteredLogs.length} filtered log(s) cached and ready for circuit layout.`}
-            </span>
-            <button
-              type="button"
-              onClick={handleToggleViewMode}
-              className="px-3.5 py-1.5 border border-eva-teal text-eva-teal hover:bg-eva-teal hover:text-black text-xs uppercase cursor-pointer"
-            >
-              [Switch Mode]
-            </button>
-          </div>
+          <LogsCompactCircuitView
+            logs={filteredLogs}
+            filterKey={`${serverFilterKey}|m:${methodFilter}|r:${repeatedOnly ? 1 : 0}|q:${debouncedSearch}`}
+            datasetVersion={dataset?.version ?? 1}
+            loadedPage={dataset?.loadedPage ?? 1}
+            totalPages={dataset?.totalPages ?? 1}
+            isLoadingOlder={isLoadingOlder}
+            onLoadOlder={() => void handleLoadOlder()}
+            onSelectLog={handleSelectLogFromCompact}
+          />
         ) : (
           <LogsDetailView
             logs={filteredLogs}
@@ -292,6 +312,7 @@ export default function AdminLogsPage() {
             totalPages={dataset?.totalPages ?? 1}
             isLoadingOlder={isLoadingOlder}
             onLoadOlder={() => void handleLoadOlder()}
+            highlightedLogId={highlightedLogId}
           />
         )}
       </div>

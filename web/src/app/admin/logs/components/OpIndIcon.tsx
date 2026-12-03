@@ -30,6 +30,7 @@ export interface OpIndIconProps {
   statusCode: number;
   width?: number;
   height?: number;
+  rotateDeg?: number;
   className?: string;
 }
 
@@ -41,6 +42,7 @@ export function OpIndIcon({
   statusCode,
   width = 16,
   height = 14,
+  rotateDeg = 0,
   className = "",
 }: OpIndIconProps) {
   const fillColor = getLogStatusColorVar(level, statusCode);
@@ -52,6 +54,7 @@ export function OpIndIcon({
       fill="none"
       aria-hidden="true"
       className={className}
+      style={rotateDeg ? { transform: `rotate(${rotateDeg}deg)` } : undefined}
     >
       <rect
         width="14.4766"

@@ -32,14 +32,6 @@ export function LogsFilterPopover({
 }: LogsFilterPopoverProps) {
   if (!isOpen) return null;
 
-  const activeTimeScope: "date" | "month" | "year" = serverFilters.date
-    ? "date"
-    : serverFilters.month
-    ? "month"
-    : serverFilters.year
-    ? "year"
-    : "date";
-
   return (
     <div
       role="dialog"
@@ -57,7 +49,7 @@ export function LogsFilterPopover({
           aria-label="Close filter popover"
           className="text-white/75 hover:text-white cursor-pointer"
         >
-          [CLOSE]
+          CLOSE
         </button>
       </div>
 
@@ -94,85 +86,30 @@ export function LogsFilterPopover({
         </div>
       </div>
 
-      {/* Server-backed UTC Date / Month / Year Filter */}
-      <div className="space-y-2">
-        <span className="block text-[11px] uppercase tracking-wider text-white/75">
-          UTC Window (date &gt; month &gt; year)
-        </span>
-
-        <div className="grid grid-cols-3 gap-2">
-          <label className="block space-y-1">
-            <span className="text-[10px] text-white/65">Day (UTC)</span>
-            <input
-              type="date"
-              aria-label="Filter by UTC date"
-              value={serverFilters.date ?? ""}
-              onChange={(e) => {
-                const val = e.target.value;
-                onServerFiltersChange({
-                  ...serverFilters,
-                  date: val || undefined,
-                  month: val ? undefined : serverFilters.month,
-                  year: val ? undefined : serverFilters.year,
-                });
-              }}
-              className={`w-full bg-black border px-1.5 py-1 text-[11px] text-white ${
-                activeTimeScope === "date" && serverFilters.date
-                  ? "border-eva-teal"
-                  : "border-white/25"
-              }`}
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-[10px] text-white/65">Month (UTC)</span>
-            <input
-              type="month"
-              aria-label="Filter by UTC month"
-              value={serverFilters.month ?? ""}
-              onChange={(e) => {
-                const val = e.target.value;
-                onServerFiltersChange({
-                  ...serverFilters,
-                  date: undefined,
-                  month: val || undefined,
-                  year: val ? undefined : serverFilters.year,
-                });
-              }}
-              className={`w-full bg-black border px-1.5 py-1 text-[11px] text-white ${
-                activeTimeScope === "month" && serverFilters.month
-                  ? "border-eva-teal"
-                  : "border-white/25"
-              }`}
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-[10px] text-white/65">Year (YYYY)</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={4}
-              placeholder="2026"
-              aria-label="Filter by UTC year"
-              value={serverFilters.year ?? ""}
-              onChange={(e) => {
-                const cleaned = e.target.value.replace(/[^\d]/g, "").slice(0, 4);
-                onServerFiltersChange({
-                  ...serverFilters,
-                  date: undefined,
-                  month: undefined,
-                  year: cleaned.length === 4 || cleaned === "" ? cleaned || undefined : cleaned,
-                });
-              }}
-              className={`w-full bg-black border px-1.5 py-1 text-[11px] text-white ${
-                activeTimeScope === "year" && serverFilters.year
-                  ? "border-eva-teal"
-                  : "border-white/25"
-              }`}
-            />
-          </label>
-        </div>
+      {/* Server-backed UTC Date Selector */}
+      <div className="space-y-1.5">
+        <label className="block space-y-1">
+          <span className="block text-[11px] uppercase tracking-wider text-white/75">
+            Day (UTC)
+          </span>
+          <input
+            type="date"
+            aria-label="Filter by UTC date"
+            value={serverFilters.date ?? ""}
+            onChange={(e) => {
+              const val = e.target.value;
+              onServerFiltersChange({
+                ...serverFilters,
+                date: val || undefined,
+                month: undefined,
+                year: undefined,
+              });
+            }}
+            className={`w-full bg-black border px-2 py-1.5 text-xs text-white ${
+              serverFilters.date ? "border-eva-teal" : "border-white/25"
+            }`}
+          />
+        </label>
       </div>
 
       {/* Client-side HTTP Method Filter */}
@@ -215,7 +152,7 @@ export function LogsFilterPopover({
           }}
           className="px-3 py-1 bg-eva-red/20 border border-eva-red text-eva-red hover:bg-eva-red hover:text-white uppercase cursor-pointer"
         >
-          [RESET FILTERS]
+          RESET FILTERS
         </button>
         <button
           type="button"
