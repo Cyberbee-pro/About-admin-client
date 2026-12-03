@@ -423,17 +423,32 @@ export interface HealthResponse {
 
 export type LogLevel = "INFO" | "WARN" | "ERROR";
 
-export interface LogEntry {
+export interface ILogEntry {
   _id: string;
-  timestamp: string;
+  timestamp: string; // ISO 8601
   level: LogLevel;
   method: string;
   endpoint: string;
   statusCode: number;
   ip: string;
+  userAgent?: string;
+  dayKey?: string; // "YYYY-MM-DD"
+  visits: number;
   message: string;
   metadata?: Record<string, unknown>;
-  stack?: string;
+  stack?: string | null;
+}
+
+export type LogEntry = ILogEntry;
+
+export interface ILogsResponse {
+  success: boolean;
+  count: number;
+  total: number;
+  page: number;
+  totalPages: number;
+  data: ILogEntry[];
+  message?: string;
 }
 
 export interface ApiResponse<T> {
