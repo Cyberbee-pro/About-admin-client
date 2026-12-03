@@ -2,6 +2,7 @@
 
 import React from "react";
 import {
+  autoUpdate,
   flip,
   offset,
   shift,
@@ -34,6 +35,7 @@ export function OpIndTooltip({ payload, pointerPoint }: OpIndTooltipProps) {
     open: isOpen,
     placement: "top",
     middleware: [offset(14), flip(), shift({ padding: 10 })],
+    whileElementsMounted: autoUpdate,
   });
 
   const clientPoint = useClientPoint(context, {

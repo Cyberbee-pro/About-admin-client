@@ -188,13 +188,22 @@ export default function AdminLogsPage() {
     if (!dataset || isLoadingOlder || dataset.loadedPage >= dataset.totalPages) {
       return;
     }
+    const targetDataset = dataset;
+    const targetFilters = normalizeServerFilters(serverFilters);
     setIsLoadingOlder(true);
-    setErrorState(null);
     try {
-      const updated = await fetchOlderLogsPage(dataset, serverFilters);
+      const updated = await fetchOlderLogsPage(targetDataset, targetFilters, {
+        shouldCommit: () => latestDatasetRef.current?.filterKey === targetDataset.filterKey,
+      });
+      if (latestDatasetRef.current?.filterKey !== updated.filterKey) {
+        return;
+      }
+      setErrorState(null);
       setDataset(updated);
     } catch (err) {
-      setErrorState(classifyLogsError(err));
+      if (latestDatasetRef.current?.filterKey === targetDataset.filterKey) {
+        setErrorState(classifyLogsError(err));
+      }
     } finally {
       setIsLoadingOlder(false);
     }

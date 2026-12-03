@@ -433,10 +433,14 @@ export interface ILogEntry {
   ip: string;
   userAgent?: string;
   dayKey?: string; // "YYYY-MM-DD"
-  visits: number;
+  visits?: number;
   message: string;
   metadata?: Record<string, unknown>;
   stack?: string | null;
+}
+
+export interface NormalizedLogEntry extends Omit<ILogEntry, "visits"> {
+  visits: number;
 }
 
 export type LogEntry = ILogEntry;

@@ -1,6 +1,8 @@
 import { apiClient } from "./client";
-import { ILogEntry, ILogsResponse, LogLevel } from "./types";
+import { ILogEntry, ILogsResponse, LogLevel, NormalizedLogEntry } from "./types";
 import { ServiceAuthOption } from "./projectService";
+
+export type { NormalizedLogEntry } from "./types";
 
 export interface LogFilterParams {
   date?: string; // YYYY-MM-DD (UTC exact day; takes precedence over month/year)
@@ -9,10 +11,6 @@ export interface LogFilterParams {
   level?: LogLevel;
   page?: number;
   limit?: number;
-}
-
-export interface NormalizedLogEntry extends ILogEntry {
-  visits: number;
 }
 
 /**

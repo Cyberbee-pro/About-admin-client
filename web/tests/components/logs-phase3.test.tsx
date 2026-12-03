@@ -11,7 +11,7 @@ import {
   computeDynamicBarsPerColumn,
   computeSlidingWindowSlots,
 } from "@/app/admin/logs/circuitLayout";
-import { LogsCompactCircuitView } from "@/app/admin/logs/components/LogsCompactCircuitView";
+import { LogsCompactCircuitView, resolveFocusedMonthIndex } from "@/app/admin/logs/components/LogsCompactCircuitView";
 import { LogsDetailView } from "@/app/admin/logs/components/LogsDetailView";
 import { OpIndTooltip } from "@/app/admin/logs/components/OpIndTooltip";
 
@@ -221,10 +221,33 @@ describe("Phase 3 — Procedural Compact Circuit Geometry & Memoization", () => 
     assert.equal(decExpanded.months[0].overflowNode.hiddenCount, 6);
   });
 
-  test("computeDynamicBarsPerColumn and computeSlidingWindowSlots enforce bounds and [*]-[*]-[*]-[*]-[X] window", () => {
+  test("computeDynamicBarsPerColumn, resolveFocusedMonthIndex, and computeSlidingWindowSlots enforce non-clipping bounds & monthKey focus", () => {
     assert.equal(computeDynamicBarsPerColumn(0), 8);
     assert.equal(computeDynamicBarsPerColumn(200), 4);
-    assert.equal(computeDynamicBarsPerColumn(500), 12);
+    const narrowBars = computeDynamicBarsPerColumn(500);
+    assert.equal(narrowBars, 9);
+    assert.equal(computeDynamicBarsPerColumn(600), 12);
+
+    // Narrow height 500px produces geometry whose svgHeight fits inside 500px without clipping bottom bars
+    const narrowGeom = computeCompactCircuitGeometry({
+      logs: makeMonthLogs("2026-01", 25),
+      filterKey: "narrow-500",
+      datasetVersion: 1,
+      barsPerColumn: narrowBars,
+      expandedMonths: {},
+    });
+    assert.ok(narrowGeom.svgHeight <= 500);
+
+    // Focused month persists by monthKey when older months are prepended after pagination
+    const beforePrepend = [{ monthKey: "2026-01" }, { monthKey: "2026-02" }];
+    const afterPrepend = [
+      { monthKey: "2025-11" },
+      { monthKey: "2025-12" },
+      { monthKey: "2026-01" },
+      { monthKey: "2026-02" },
+    ];
+    assert.equal(resolveFocusedMonthIndex(beforePrepend, "2026-02"), 1);
+    assert.equal(resolveFocusedMonthIndex(afterPrepend, "2026-02"), 3);
 
     assert.deepEqual(computeSlidingWindowSlots(4, 0), [
       "active",
@@ -279,7 +302,9 @@ describe("Phase 3 — Compact Circuit View, @floating-ui/react Tooltip & Cross-M
     assert.match(html, /justify-start/);
     assert.match(html, /eva-custom-scrollbar/);
     assert.match(html, /data-testid="logs-compact-svg"/);
+    assert.match(html, /role="group"/);
     assert.match(html, /preserveAspectRatio="xMinYMin meet"/);
+    assert.match(html, /focus-visible:outline/);
     assert.match(html, /data-testid="circuit-month-2026-01"/);
     assert.match(html, /data-columns="3"/);
     assert.match(html, /data-svg-asset="stat\.svg"/);
@@ -319,6 +344,8 @@ describe("Phase 3 — Compact Circuit View, @floating-ui/react Tooltip & Cross-M
       "utf8"
     );
     assert.match(tooltipSrc, /from "@floating-ui\/react"/);
+    assert.match(tooltipSrc, /autoUpdate/);
+    assert.match(tooltipSrc, /whileElementsMounted:\s*autoUpdate/);
     assert.match(tooltipSrc, /useFloating/);
     assert.match(tooltipSrc, /useClientPoint/);
     assert.match(tooltipSrc, /useHover/);

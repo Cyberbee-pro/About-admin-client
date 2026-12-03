@@ -5,6 +5,9 @@ import { getLogStatusColorVar } from "./components/OpIndIcon";
 export const DEFAULT_BARS_PER_COLUMN = 8;
 export const BASE_MONTH_COLUMNS = 3;
 export const MAX_EXPANDED_COLUMNS = 5; // +2 columns max when expanded
+export const TOP_Y = 58;
+export const BAR_START_OFFSET = 44;
+export const BOTTOM_MARGIN_PX = 40;
 export const COLUMN_SPACING_PX = 76;
 export const BAR_PITCH_PX = 36;
 export const MONTH_GAP_PX = 186;
@@ -112,8 +115,8 @@ export function computeDynamicBarsPerColumn(containerHeight: number): number {
   if (!Number.isFinite(containerHeight) || containerHeight <= 0) {
     return DEFAULT_BARS_PER_COLUMN;
   }
-  const usableHeight = containerHeight - 108;
-  return Math.max(4, Math.min(12, Math.floor(usableHeight / 32)));
+  const usableHeight = containerHeight - TOP_Y - BAR_START_OFFSET - BOTTOM_MARGIN_PX;
+  return Math.max(4, Math.min(12, Math.floor(usableHeight / BAR_PITCH_PX)));
 }
 
 export function buildCompactCircuitCacheKey(params: {
@@ -164,11 +167,11 @@ export function computeCompactCircuitGeometry(params: {
   const buckets: UtcMonthBucket[] = buildChronologicalMonthBuckets(params.logs);
   const barsPerCol = Math.max(1, params.barsPerColumn);
 
-  const topY = 58;
-  const barStartOffset = 44;
+  const topY = TOP_Y;
+  const barStartOffset = BAR_START_OFFSET;
   const spanHeight = Math.max(barsPerCol * BAR_PITCH_PX + 52, 220);
   const bottomY = topY + spanHeight;
-  const svgHeight = bottomY + 40;
+  const svgHeight = bottomY + BOTTOM_MARGIN_PX;
 
   const months: CircuitMonthLayout[] = [];
   const bridges: CircuitBridgeNode[] = [];

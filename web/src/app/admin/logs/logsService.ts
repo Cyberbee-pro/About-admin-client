@@ -1,5 +1,5 @@
 import { getLogs, LogFilterParams, normalizeLogEntry } from "@/lib/api/logService";
-import { ILogEntry, ILogsResponse, LogLevel } from "@/lib/api/types";
+import { ILogEntry, ILogsResponse, LogLevel, NormalizedLogEntry } from "@/lib/api/types";
 
 export const LOGS_DEFAULT_PAGE_LIMIT = 200;
 export const LOGS_SYNC_POLL_LIMIT = 50;
@@ -26,7 +26,7 @@ export interface ClientLogFilterState {
 
 export interface CachedLogsDataset {
   filterKey: string;
-  entries: ILogEntry[];
+  entries: NormalizedLogEntry[];
   total: number;
   loadedPage: number;
   totalPages: number;
@@ -36,7 +36,7 @@ export interface CachedLogsDataset {
 
 export interface IncrementalMergeResult {
   changed: boolean;
-  entries: ILogEntry[];
+  entries: NormalizedLogEntry[];
   addedCount: number;
   updatedCount: number;
   affectedMonthKeys: string[];
@@ -54,7 +54,7 @@ export interface UtcMonthBucket {
   monthKey: string; // "YYYY-MM"
   label: string; // e.g. "Oct" or "Jan"
   year: string;
-  logs: ILogEntry[]; // chronological oldest -> newest within the month
+  logs: NormalizedLogEntry[]; // chronological oldest -> newest within the month
 }
 
 const MONTH_SHORT_NAMES = [
@@ -271,7 +271,7 @@ export function clearLogsCache(
  * so React/memo consumers can skip state updates cleanly.
  */
 export function mergeLogEntriesIncremental(
-  existing: ILogEntry[],
+  existing: NormalizedLogEntry[],
   incoming: ILogEntry[]
 ): IncrementalMergeResult {
   if (incoming.length === 0) {
@@ -284,7 +284,7 @@ export function mergeLogEntriesIncremental(
     };
   }
 
-  const byId = new Map<string, ILogEntry>();
+  const byId = new Map<string, NormalizedLogEntry>();
   for (const item of existing) {
     byId.set(item._id, item);
   }
@@ -303,10 +303,9 @@ export function mergeLogEntriesIncremental(
       continue;
     }
 
-    const prevVisits = prev.visits ?? 1;
     const isUpdated =
       prev.timestamp !== item.timestamp ||
-      prevVisits !== item.visits ||
+      prev.visits !== item.visits ||
       prev.message !== item.message ||
       prev.statusCode !== item.statusCode;
 
@@ -349,6 +348,7 @@ export interface LogsFetchOptions {
   limit?: number;
   storage?: StorageLike | null;
   fetcher?: (params?: LogFilterParams) => Promise<ILogsResponse>;
+  shouldCommit?: () => boolean;
 }
 
 /**
@@ -409,6 +409,11 @@ export async function fetchOlderLogsPage(
   }
 
   const normalized = normalizeServerFilters(filters);
+  const expectedFilterKey = buildLogsFilterKey(normalized);
+  if (currentDataset.filterKey !== expectedFilterKey) {
+    return currentDataset;
+  }
+
   const storage = options.storage !== undefined ? options.storage : getDefaultSessionStorage();
   const fetcher = options.fetcher ?? ((params?: LogFilterParams) => getLogs(params));
   const nextPage = currentDataset.loadedPage + 1;
@@ -418,6 +423,10 @@ export async function fetchOlderLogsPage(
     page: nextPage,
     limit: options.limit ?? LOGS_DEFAULT_PAGE_LIMIT,
   });
+
+  if (options.shouldCommit && !options.shouldCommit()) {
+    return currentDataset;
+  }
 
   const merge = mergeLogEntriesIncremental(currentDataset.entries, response.data);
   const nextDataset: CachedLogsDataset = {
@@ -444,7 +453,21 @@ export async function pollLogsIncremental(
   options: Omit<LogsFetchOptions, "forceRefresh" | "page"> = {}
 ): Promise<{ dataset: CachedLogsDataset; diff: IncrementalMergeResult }> {
   const normalized = normalizeServerFilters(filters);
-  const filterKey = currentDataset?.filterKey ?? buildLogsFilterKey(normalized);
+  const expectedFilterKey = buildLogsFilterKey(normalized);
+  if (currentDataset && currentDataset.filterKey !== expectedFilterKey) {
+    return {
+      dataset: currentDataset,
+      diff: {
+        changed: false,
+        entries: currentDataset.entries,
+        addedCount: 0,
+        updatedCount: 0,
+        affectedMonthKeys: [],
+      },
+    };
+  }
+
+  const filterKey = currentDataset?.filterKey ?? expectedFilterKey;
   const storage = options.storage !== undefined ? options.storage : getDefaultSessionStorage();
   const fetcher = options.fetcher ?? ((params?: LogFilterParams) => getLogs(params));
 
@@ -455,6 +478,27 @@ export async function pollLogsIncremental(
   });
 
   const existingEntries = currentDataset?.entries ?? [];
+  if (options.shouldCommit && !options.shouldCommit()) {
+    return {
+      dataset: currentDataset ?? {
+        filterKey,
+        entries: existingEntries,
+        total: response.total,
+        loadedPage: 1,
+        totalPages: 1,
+        lastFetchedAt: Date.now(),
+        version: 0,
+      },
+      diff: {
+        changed: false,
+        entries: existingEntries,
+        addedCount: 0,
+        updatedCount: 0,
+        affectedMonthKeys: [],
+      },
+    };
+  }
+
   const diff = mergeLogEntriesIncremental(existingEntries, response.data);
 
   if (!diff.changed && currentDataset) {
@@ -511,24 +555,37 @@ export function createLogsSyncController(options: LogsSyncControllerOptions): {
       return false;
     }
 
+    const datasetBeforePoll = options.getDataset();
+    const filtersBeforePoll = normalizeServerFilters(options.getFilters());
+    const expectedFilterKey = buildLogsFilterKey(filtersBeforePoll);
+    if (datasetBeforePoll && datasetBeforePoll.filterKey !== expectedFilterKey) {
+      return false;
+    }
+
+    const isPollStillValid = () =>
+      !stopped &&
+      options.getDataset() === datasetBeforePoll &&
+      buildLogsFilterKey(normalizeServerFilters(options.getFilters())) === expectedFilterKey;
+
     inFlight = true;
     lastAttemptAt = Date.now();
     try {
       const { dataset, diff } = await pollLogsIncremental(
-        options.getDataset(),
-        options.getFilters(),
+        datasetBeforePoll,
+        filtersBeforePoll,
         {
           fetcher: options.fetcher,
           storage: options.storage,
+          shouldCommit: isPollStillValid,
         }
       );
-      if (!stopped && diff.changed) {
+      if (isPollStillValid() && diff.changed) {
         options.onIncrementalUpdate(dataset, diff);
         return true;
       }
       return false;
     } catch (err) {
-      if (!stopped) {
+      if (isPollStillValid()) {
         options.onPollError?.(err);
       }
       return false;
@@ -569,9 +626,9 @@ export function createLogsSyncController(options: LogsSyncControllerOptions): {
  * over loaded/cached entries.
  */
 export function applyClientFiltersAndSort(
-  entries: ILogEntry[],
+  entries: NormalizedLogEntry[],
   clientState: ClientLogFilterState
-): ILogEntry[] {
+): NormalizedLogEntry[] {
   const query = clientState.search.trim().toLowerCase();
   const targetMethod = clientState.method.trim().toUpperCase();
 
@@ -580,8 +637,7 @@ export function applyClientFiltersAndSort(
       return false;
     }
 
-    const visits = entry.visits ?? 1;
-    if (clientState.repeatedOnly && visits <= 1) {
+    if (clientState.repeatedOnly && entry.visits <= 1) {
       return false;
     }
 
@@ -615,9 +671,7 @@ export function applyClientFiltersAndSort(
       return ta !== tb ? ta - tb : a._id.localeCompare(b._id);
     }
     if (clientState.sort === "visits") {
-      const va = a.visits ?? 1;
-      const vb = b.visits ?? 1;
-      if (vb !== va) return vb - va;
+      if (b.visits !== a.visits) return b.visits - a.visits;
       return tb - ta;
     }
     if (clientState.sort === "status") {
@@ -635,9 +689,12 @@ export function applyClientFiltersAndSort(
  * Groups filtered logs into chronological (oldest -> newest) UTC months and chronological logs inside each month.
  * Used by Compact Circuit Timeline mode regardless of Full mode sort order.
  */
-export function buildChronologicalMonthBuckets(entries: ILogEntry[]): UtcMonthBucket[] {
-  const byMonth = new Map<string, ILogEntry[]>();
-  for (const entry of entries) {
+export function buildChronologicalMonthBuckets(
+  entries: ReadonlyArray<ILogEntry>
+): UtcMonthBucket[] {
+  const byMonth = new Map<string, NormalizedLogEntry[]>();
+  for (const rawEntry of entries) {
+    const entry = normalizeLogEntry(rawEntry);
     const monthKey = getUtcMonthKey(entry.timestamp);
     if (monthKey === "unknown") continue;
     const list = byMonth.get(monthKey);

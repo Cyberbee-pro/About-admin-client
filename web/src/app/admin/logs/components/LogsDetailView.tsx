@@ -264,11 +264,13 @@ function LogDetailCard({
 export function DailyTelemetrySummaryPanel({
   dateLabel,
   items,
+  isRankedStream = false,
   initialApiVisitsOpen = false,
   initialUnvisitedOpen = false,
 }: {
   dateLabel: string;
   items: ILogEntry[];
+  isRankedStream?: boolean;
   initialApiVisitsOpen?: boolean;
   initialUnvisitedOpen?: boolean;
 }) {
@@ -276,12 +278,21 @@ export function DailyTelemetrySummaryPanel({
   const [unvisitedOpen, setUnvisitedOpen] = useState(initialUnvisitedOpen);
 
   const summary = useMemo(() => summarizeDailyTelemetry(items), [items]);
+  const scopeLabel = isRankedStream
+    ? "RANKED STREAM TELEMETRY · based on loaded, filtered logs"
+    : "LOADED STREAM TELEMETRY · based on loaded, filtered logs";
 
   return (
     <div
       data-testid={`daily-telemetry-summary-${dateLabel}`}
       className="ml-0 sm:ml-6 border-[1.5px] border-eva-orange bg-[#0d0d14] p-4 font-mono text-xs sm:text-[13px] space-y-3"
     >
+      <div
+        data-testid={`daily-telemetry-scope-${dateLabel}`}
+        className="text-[11px] uppercase tracking-wider text-eva-orange/90 border-b border-eva-orange/25 pb-2"
+      >
+        {scopeLabel}
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2 border-b border-eva-orange/30 pb-3">
         <div>
           <span className="text-white/70">ERR rate : </span>
@@ -386,30 +397,45 @@ export function LogsDetailView({
     return initial;
   });
 
-  // Auto-expand collapsed group when jumping to a highlighted log card and scroll into view
+  const isRankedStream = sortOrder === "visits" || sortOrder === "status";
+
+  const targetGroup = useMemo(() => {
+    if (!highlightedLogId) return undefined;
+    return groups.find((g) => g.items.some((item) => item._id === highlightedLogId));
+  }, [groups, highlightedLogId]);
+
+  const isTargetCollapsed = targetGroup ? Boolean(collapsedDates[targetGroup.label]) : false;
+
+  // Step 1: Auto-expand collapsed group when jumping to a highlighted log card
   useEffect(() => {
-    if (!highlightedLogId) return;
-    const targetGroup = groups.find((g) =>
-      g.items.some((item) => item._id === highlightedLogId)
-    );
+    if (!targetGroup || !isTargetCollapsed) return;
+    let cancelled = false;
     queueMicrotask(() => {
-      if (targetGroup) {
-        setCollapsedDates((prev) =>
-          prev[targetGroup.label] ? { ...prev, [targetGroup.label]: false } : prev
-        );
-      }
-      window.requestAnimationFrame(() => {
-        const selector =
-          typeof CSS !== "undefined" && typeof CSS.escape === "function"
-            ? `[data-log-id="${CSS.escape(highlightedLogId)}"]`
-            : `[data-log-id="${highlightedLogId}"]`;
-        const targetEl = document.querySelector(selector);
-        if (targetEl && typeof targetEl.scrollIntoView === "function") {
-          targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
-        }
-      });
+      if (cancelled) return;
+      setCollapsedDates((prev) =>
+        prev[targetGroup.label] ? { ...prev, [targetGroup.label]: false } : prev
+      );
     });
-  }, [highlightedLogId, groups]);
+    return () => {
+      cancelled = true;
+    };
+  }, [targetGroup, isTargetCollapsed]);
+
+  // Step 2: Scroll smoothly into view ONLY after target group is expanded and committed
+  useEffect(() => {
+    if (!highlightedLogId || isTargetCollapsed) return;
+    const frameId = window.requestAnimationFrame(() => {
+      const selector =
+        typeof CSS !== "undefined" && typeof CSS.escape === "function"
+          ? `[data-log-id="${CSS.escape(highlightedLogId)}"]`
+          : `[data-log-id="${highlightedLogId}"]`;
+      const targetEl = document.querySelector(selector);
+      if (targetEl && typeof targetEl.scrollIntoView === "function") {
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [highlightedLogId, isTargetCollapsed, groups]);
 
   const hasMorePages = loadedPage < totalPages;
 
@@ -448,7 +474,11 @@ export function LogsDetailView({
             </button>
 
             {isCollapsed ? (
-              <DailyTelemetrySummaryPanel dateLabel={group.label} items={group.items} />
+              <DailyTelemetrySummaryPanel
+                dateLabel={group.label}
+                items={group.items}
+                isRankedStream={isRankedStream}
+              />
             ) : (
               <div className="space-y-2.5">
                 {group.items.map((entry) => (

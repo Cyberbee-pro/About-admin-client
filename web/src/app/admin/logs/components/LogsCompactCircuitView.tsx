@@ -30,6 +30,15 @@ export interface LogsCompactCircuitViewProps {
   initialExpandedMonths?: Record<string, boolean>;
 }
 
+export function resolveFocusedMonthIndex(
+  months: ReadonlyArray<{ monthKey: string }>,
+  focusedMonthKey: string | null
+): number {
+  if (months.length === 0 || !focusedMonthKey) return 0;
+  const idx = months.findIndex((m) => m.monthKey === focusedMonthKey);
+  return idx >= 0 ? idx : 0;
+}
+
 export function LogsCompactCircuitView({
   logs,
   filterKey,
@@ -46,7 +55,7 @@ export function LogsCompactCircuitView({
   const [containerWidth, setContainerWidth] = useState(0);
   const [expandedMonths, setExpandedMonths] =
     useState<Record<string, boolean>>(initialExpandedMonths);
-  const [windowStartIdx, setWindowStartIdx] = useState(0);
+  const [focusedMonthKey, setFocusedMonthKey] = useState<string | null>(null);
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [tooltipPayload, setTooltipPayload] = useState<OpIndTooltipPayload | null>(null);
@@ -79,6 +88,11 @@ export function LogsCompactCircuitView({
         expandedMonths,
       }),
     [logs, filterKey, datasetVersion, barsPerColumn, expandedMonths]
+  );
+
+  const windowStartIdx = useMemo(
+    () => resolveFocusedMonthIndex(geometry.months, focusedMonthKey),
+    [geometry.months, focusedMonthKey]
   );
 
   const windowSlots = useMemo(
@@ -128,10 +142,12 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
 
   const handleLoadNext = () => {
     const nextIdx = Math.min(maxMonthFocus, windowStartIdx + 1);
-    setWindowStartIdx(nextIdx);
+    const targetMonth = geometry.months[nextIdx];
+    if (targetMonth) {
+      setFocusedMonthKey(targetMonth.monthKey);
+    }
 
     const container = scrollContainerRef.current;
-    const targetMonth = geometry.months[nextIdx];
     if (container && targetMonth && typeof container.scrollTo === "function") {
       container.scrollTo({
         left: Math.max(0, targetMonth.startX - 52),
@@ -203,7 +219,7 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
           height={geometry.svgHeight}
           viewBox={`0 0 ${renderedSvgWidth} ${geometry.svgHeight}`}
           preserveAspectRatio="xMinYMin meet"
-          role="img"
+          role="group"
           aria-label="Compact procedural circuit timeline of system logs"
           data-testid="logs-compact-svg"
           data-cache-key={geometry.cacheKey}
@@ -258,7 +274,7 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
                       tabIndex={0}
                       data-circuit-log-id={bar.id}
                       aria-label={`${bar.entry.level} ${bar.entry.method} ${bar.entry.endpoint} ${bar.entry.statusCode}`}
-                      className="cursor-pointer focus:outline-none"
+                      className="cursor-pointer focus:outline-none focus-visible:[outline-style:solid] focus-visible:outline-2 focus-visible:outline-[var(--eva-lime)] focus-visible:outline-offset-2"
                       onMouseEnter={(e) => showLogTooltip(e, bar.entry, bar.colorVar)}
                       onMouseMove={updatePointerPoint}
                       onMouseLeave={clearTooltip}
@@ -295,7 +311,7 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
                       ? `Collapse extra columns for ${month.monthKey}`
                       : `Expand ${month.monthKey} inline for +${month.overflowNode.maxExtraColumns} columns`
                   }
-                  className="cursor-pointer focus:outline-none"
+                  className="cursor-pointer focus:outline-none focus-visible:[outline-style:solid] focus-visible:outline-2 focus-visible:outline-[var(--eva-lime)] focus-visible:outline-offset-2"
                   onMouseEnter={(e) => {
                     const ov = month.overflowNode!;
                     setHoveredId(`ov-${month.monthKey}`);

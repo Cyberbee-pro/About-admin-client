@@ -5,7 +5,7 @@ import {
   normalizeLogEntry,
   serializeLogQueryParams,
 } from "@/lib/api/logService";
-import { ILogEntry, ILogsResponse } from "@/lib/api/types";
+import { ILogEntry, ILogsResponse, NormalizedLogEntry } from "@/lib/api/types";
 import {
   applyClientFiltersAndSort,
   buildChronologicalMonthBuckets,
@@ -48,7 +48,7 @@ class MockStorage implements StorageLike {
   }
 }
 
-function makeLog(overrides: Partial<ILogEntry> = {}): ILogEntry {
+function makeLog(overrides: Partial<ILogEntry> = {}): NormalizedLogEntry {
   return {
     _id: "670fa123456789abcdef0001",
     timestamp: "2026-10-17T09:42:00.000Z",
@@ -154,7 +154,7 @@ describe("Phase 1 — Logs Service, Query Serialization & Normalization", () => 
     let requestedUrl = "";
     global.fetch = (async (input: RequestInfo | URL) => {
       requestedUrl = String(input);
-      const rawEntry = {
+      const rawEntry: ILogEntry = {
         _id: "id-1",
         timestamp: "2026-10-17T08:00:00.000Z",
         level: "INFO",
@@ -163,7 +163,7 @@ describe("Phase 1 — Logs Service, Query Serialization & Normalization", () => 
         statusCode: 200,
         ip: "::1",
         message: "ok",
-      } as unknown as ILogEntry;
+      };
       return new Response(
         JSON.stringify(makePaginatedResponse([rawEntry])),
         { status: 200, headers: { "Content-Type": "application/json" } }
@@ -286,6 +286,38 @@ describe("Phase 1 — Two-Tier Cache & Pagination", () => {
       ["n1", "n2"]
     );
     assert.equal(page2.version, 2);
+  });
+
+  test("fetchOlderLogsPage ignores mismatched filterKey without network calls or storage mutation", async () => {
+    const storage = new MockStorage();
+    const { dataset: infoPage1 } = await fetchLogsInitialOrCached(
+      { level: "INFO" },
+      {
+        storage,
+        fetcher: async () =>
+          makePaginatedResponse([makeLog({ _id: "i1" })], {
+            page: 1,
+            totalPages: 2,
+            total: 2,
+          }),
+      }
+    );
+
+    let fetchCalled = false;
+    const result = await fetchOlderLogsPage(
+      infoPage1,
+      { level: "ERROR" },
+      {
+        storage,
+        fetcher: async () => {
+          fetchCalled = true;
+          return makePaginatedResponse([]);
+        },
+      }
+    );
+
+    assert.equal(fetchCalled, false);
+    assert.strictEqual(result, infoPage1);
   });
 });
 
@@ -433,11 +465,73 @@ describe("Phase 1 — 5-Minute Incremental Diff & Background Sync", () => {
     assert.equal(noChangeRes.diff.changed, false);
     assert.equal(noChangeRes.dataset.version, activeDataset.version);
   });
+
+  test("createLogsSyncController drops mismatched or superseded filter polls without corrupting storage", async () => {
+    const storage = new MockStorage();
+    const { dataset: infoDataset } = await fetchLogsInitialOrCached(
+      { level: "INFO" },
+      {
+        storage,
+        fetcher: async () => makePaginatedResponse([makeLog({ _id: "info-1", level: "INFO" })]),
+      }
+    );
+    const { dataset: errDataset } = await fetchLogsInitialOrCached(
+      { level: "ERROR" },
+      {
+        storage,
+        fetcher: async () =>
+          makePaginatedResponse([makeLog({ _id: "err-1", level: "ERROR", statusCode: 500 })]),
+      }
+    );
+
+    let activeDataset = infoDataset;
+    let activeFilters: { level?: "INFO" | "ERROR" } = { level: "ERROR" };
+    let pollCalls = 0;
+    const emitted: string[] = [];
+
+    const controller = createLogsSyncController({
+      intervalMs: 300_000,
+      getDataset: () => activeDataset,
+      getFilters: () => activeFilters,
+      storage,
+      fetcher: async () => {
+        pollCalls += 1;
+        // Filter switches while this poll is in flight
+        activeDataset = errDataset;
+        return makePaginatedResponse([
+          makeLog({ _id: "stale-new-info", level: "INFO", timestamp: "2026-10-18T00:00:00.000Z" }),
+        ]);
+      },
+      onIncrementalUpdate: (next) => {
+        emitted.push(next.filterKey);
+      },
+    });
+
+    try {
+      // Mismatched filterKey before poll: skipped without calling fetcher
+      const skippedMismatch = await controller.runNow();
+      assert.equal(skippedMismatch, false);
+      assert.equal(pollCalls, 0);
+
+      // Align filter, then switch activeDataset mid-flight during fetch -> dropped before storage commit
+      activeFilters = { level: "INFO" };
+      const droppedInFlight = await controller.runNow();
+      assert.equal(droppedInFlight, false);
+      assert.equal(pollCalls, 1);
+      assert.equal(emitted.length, 0);
+
+      const persistedInfo = readLogsCache(buildLogsFilterKey({ level: "INFO" }), storage);
+      assert.equal(persistedInfo?.entries.length, 1);
+      assert.equal(persistedInfo?.entries[0]._id, "info-1");
+    } finally {
+      controller.stop();
+    }
+  });
 });
 
 describe("Phase 1 — Client Filtering, Sorting, Metadata & UTC Grouping", () => {
   test("applyClientFiltersAndSort supports search, method filter, repeatedOnly, and 4 sort orders", () => {
-    const entries: ILogEntry[] = [
+    const entries: NormalizedLogEntry[] = [
       makeLog({
         _id: "log-get",
         timestamp: "2026-01-10T10:00:00.000Z",
