@@ -79,6 +79,7 @@ export interface CircuitBridgeNode {
   separatorX: number;
   separatorY: number;
   separatorColorVar: string;
+  cornerHexes: HexPoint[];
   pentAnchors: Array<{ x: number; y: number }>;
   summaryText: string;
 }
@@ -88,6 +89,7 @@ export interface CompactCircuitGeometry {
   svgWidth: number;
   svgHeight: number;
   topY: number;
+  midY: number;
   bottomY: number;
   barsPerColumn: number;
   months: CircuitMonthLayout[];
@@ -172,6 +174,7 @@ export function computeCompactCircuitGeometry(params: {
   const bridges: CircuitBridgeNode[] = [];
 
   let cursorX = 56;
+  let entryAtTop: boolean = true;
   const multipleYears = new Set(buckets.map((b) => b.year)).size > 1;
 
   for (let mIdx = 0; mIdx < buckets.length; mIdx += 1) {
@@ -180,26 +183,27 @@ export function computeCompactCircuitGeometry(params: {
     const isExpanded = Boolean(params.expandedMonths[bucket.monthKey]);
     const hasMoreThanBase = totalInMonth > BASE_MONTH_COLUMNS * barsPerCol;
 
-    const maxAllowedCols = isExpanded ? MAX_EXPANDED_COLUMNS : BASE_MONTH_COLUMNS;
-    // When collapsed with overflow, reserve the N-th (final) slot of Column 3 for stat++.svg
-    const visibleCap =
-      hasMoreThanBase && !isExpanded
-        ? BASE_MONTH_COLUMNS * barsPerCol - 1
-        : maxAllowedCols * barsPerCol;
+    const maxSlots = (isExpanded ? MAX_EXPANDED_COLUMNS : BASE_MONTH_COLUMNS) * barsPerCol;
+    const visibleCap = hasMoreThanBase
+      ? Math.min(totalInMonth, maxSlots - 1)
+      : maxSlots;
     const visibleLogs = bucket.logs.slice(0, visibleCap);
+    const totalSlotsUsed = hasMoreThanBase ? visibleLogs.length + 1 : Math.max(1, visibleLogs.length);
 
-    const colCount =
-      hasMoreThanBase && !isExpanded
-        ? BASE_MONTH_COLUMNS
-        : Math.min(maxAllowedCols, Math.max(1, Math.ceil(visibleLogs.length / barsPerCol)));
+    const colCount = Math.min(
+      isExpanded ? MAX_EXPANDED_COLUMNS : BASE_MONTH_COLUMNS,
+      Math.max(1, Math.ceil(totalSlotsUsed / barsPerCol))
+    );
 
     const startX = cursorX;
+    const entryY = entryAtTop ? topY : bottomY;
     const columns: CircuitColumnNode[] = [];
     const hexNodes: HexPoint[] = [];
 
     for (let c = 0; c < colCount; c += 1) {
       const colX = startX + c * COLUMN_SPACING_PX;
-      const direction: "down" | "up" = c % 2 === 0 ? "down" : "up";
+      const isDown = entryAtTop ? c % 2 === 0 : c % 2 === 1;
+      const direction: "down" | "up" = isDown ? "down" : "up";
       const slice = visibleLogs.slice(c * barsPerCol, (c + 1) * barsPerCol);
 
       const bars: CircuitBarNode[] = slice.map((entry, idx) => {
@@ -226,24 +230,21 @@ export function computeCompactCircuitGeometry(params: {
         bars,
       });
 
-      if (c === 0) {
+      if (direction === "down") {
         hexNodes.push({ x: colX, y: topY, r: 9, variant: "large" });
         hexNodes.push({ x: colX, y: bottomY, r: 9, variant: "large" });
-      } else if (direction === "up") {
-        hexNodes.push({ x: colX, y: bottomY, r: 9, variant: "large" });
-        hexNodes.push({ x: colX, y: topY, r: 9, variant: "large" });
       } else {
-        hexNodes.push({ x: colX, y: topY, r: 9, variant: "large" });
         hexNodes.push({ x: colX, y: bottomY, r: 9, variant: "large" });
+        hexNodes.push({ x: colX, y: topY, r: 9, variant: "large" });
       }
     }
 
     // Build alternating vertical -> horizontal -> vertical serpentine trace path
     const spineSegments: string[] = [];
-    spineSegments.push(`M ${startX} ${topY}`);
+    spineSegments.push(`M ${startX} ${entryY}`);
     for (let c = 0; c < colCount; c += 1) {
       const colX = startX + c * COLUMN_SPACING_PX;
-      const direction = c % 2 === 0 ? "down" : "up";
+      const direction: "down" | "up" = (entryAtTop ? c % 2 === 0 : c % 2 === 1) ? "down" : "up";
       if (direction === "down") {
         spineSegments.push(`L ${colX} ${bottomY}`);
         if (c < colCount - 1) {
@@ -258,19 +259,31 @@ export function computeCompactCircuitGeometry(params: {
     }
 
     const lastColX = startX + (colCount - 1) * COLUMN_SPACING_PX;
-    const endsAtBottom = (colCount - 1) % 2 === 0;
-    const terminalY = endsAtBottom ? bottomY : topY;
+    const lastColDown: boolean = entryAtTop ? (colCount - 1) % 2 === 0 : (colCount - 1) % 2 === 1;
+    const terminalY: number = lastColDown ? bottomY : topY;
 
-    // Show interactive stat++.svg in the N-th (final) slot ON Column 3 when unexpanded;
-    // when expanded, Column 3 reverts to regular stat.svg and the collapse node sits on the bottom turn wire.
+    // Always place stat++.svg on the vertical trace spine at slot index `visibleLogs.length`
+    // immediately following the final rendered stat.svg bar (never on a horizontal turn wire).
     let overflowNode: OverflowOpIndNode | null = null;
     if (hasMoreThanBase) {
-      const col3X = startX + (BASE_MONTH_COLUMNS - 1) * COLUMN_SPACING_PX;
-      const col3LastSlotY = topY + barStartOffset + (barsPerCol - 1) * BAR_PITCH_PX;
+      const overflowSlotIdx = visibleLogs.length;
+      const overflowColIdx = Math.min(
+        colCount - 1,
+        Math.floor(overflowSlotIdx / barsPerCol)
+      );
+      const overflowRowInCol = overflowSlotIdx % barsPerCol;
+      const overflowColX = startX + overflowColIdx * COLUMN_SPACING_PX;
+      const overflowDirIsDown = entryAtTop
+        ? overflowColIdx % 2 === 0
+        : overflowColIdx % 2 === 1;
+      const overflowBarY = overflowDirIsDown
+        ? topY + barStartOffset + overflowRowInCol * BAR_PITCH_PX
+        : bottomY - barStartOffset - overflowRowInCol * BAR_PITCH_PX;
+
       overflowNode = {
         monthKey: bucket.monthKey,
-        x: isExpanded ? col3X + Math.round(COLUMN_SPACING_PX * 0.5) : col3X,
-        y: isExpanded ? bottomY : col3LastSlotY,
+        x: overflowColX,
+        y: overflowBarY,
         isExpanded,
         hiddenCount: Math.max(0, totalInMonth - visibleLogs.length),
         maxExtraColumns: MAX_EXPANDED_COLUMNS - BASE_MONTH_COLUMNS,
@@ -296,7 +309,7 @@ export function computeCompactCircuitGeometry(params: {
       exitPentX: bridgeRiserX,
       exitPentY: terminalY,
       entryHexX: startX,
-      entryHexY: topY,
+      entryHexY: entryY,
       labelX,
       columns,
       spinePathD: spineSegments.join(" "),
@@ -311,16 +324,28 @@ export function computeCompactCircuitGeometry(params: {
     };
     months.push(monthLayout);
 
-    // Connector bridge to next month matching Log - compact.png
+    // Single vertical inter-month riser at bridgeRiserX passing through stat -- hazz.svg (midY)
+    // and pent-set.svg (topY), inverting the next month's entry polarity when terminalY === topY.
     const nextCursorX = lastColX + MONTH_GAP_PX;
+    const nextEntryAtTop: boolean = terminalY !== topY;
     if (mIdx < buckets.length - 1) {
       const nextEntryX = nextCursorX;
-      const pathD = [
-        `M ${lastColX} ${terminalY}`,
-        `L ${bridgeRiserX} ${terminalY}`,
-        `L ${bridgeRiserX} ${topY}`,
-        `L ${nextEntryX} ${topY}`,
-      ].join(" ");
+      const bridgeMidY = Math.round((topY + bottomY) / 2);
+      const nextEntryY = nextEntryAtTop ? topY : bottomY;
+      const pathD =
+        terminalY === bottomY
+          ? [
+              `M ${lastColX} ${bottomY}`,
+              `L ${bridgeRiserX} ${bottomY}`,
+              `L ${bridgeRiserX} ${topY}`,
+              `L ${nextEntryX} ${topY}`,
+            ].join(" ")
+          : [
+              `M ${lastColX} ${topY}`,
+              `L ${bridgeRiserX} ${topY}`,
+              `L ${bridgeRiserX} ${bottomY}`,
+              `L ${nextEntryX} ${nextEntryY}`,
+            ].join(" ");
 
       const separatorColorVar =
         severityInfo.highestSeverity === "ERROR"
@@ -337,22 +362,22 @@ export function computeCompactCircuitGeometry(params: {
         terminalY,
         topY,
         separatorX: bridgeRiserX,
-        separatorY: Math.round((topY + bottomY) / 2),
+        separatorY: bridgeMidY,
         separatorColorVar,
-        pentAnchors: [
-          { x: bridgeRiserX, y: topY },
-          { x: bridgeRiserX, y: terminalY },
-        ],
+        cornerHexes: [{ x: bridgeRiserX, y: bottomY, r: 9, variant: "large" }],
+        pentAnchors: [{ x: bridgeRiserX, y: topY }],
         summaryText: `${bucket.monthKey} · ${totalInMonth} entries · ${severityInfo.errCount} ERR · ${severityInfo.warnCount} WARN`,
       });
     }
 
     cursorX = nextCursorX;
+    entryAtTop = nextEntryAtTop;
   }
 
-  // Trailing exit riser to topY + horizontal line extending all the way to the right edge
+  // Trailing exit riser halfway up to midY + horizontal line extending all the way to the right edge
+  const midY = Math.round((topY + bottomY) / 2);
   let trailingExitCornerX = 0;
-  let trailingExitStartY = topY;
+  let trailingExitStartY = midY;
   let trailingClusterPoint: { x: number; y: number } | null = null;
   let trailingTerminalPathD = "";
   let svgWidth = 1080;
@@ -363,14 +388,17 @@ export function computeCompactCircuitGeometry(params: {
     trailingExitStartY = last.terminalY;
     svgWidth = Math.max(1080, trailingExitCornerX + 260);
 
-    const segments = [`M ${last.terminalX} ${last.terminalY}`, `L ${trailingExitCornerX} ${last.terminalY}`];
-    if (last.terminalY !== topY) {
-      segments.push(`L ${trailingExitCornerX} ${topY}`);
+    const segments = [
+      `M ${last.terminalX} ${last.terminalY}`,
+      `L ${trailingExitCornerX} ${last.terminalY}`,
+    ];
+    if (last.terminalY !== midY) {
+      segments.push(`L ${trailingExitCornerX} ${midY}`);
     }
-    segments.push(`L ${svgWidth} ${topY}`);
+    segments.push(`L ${svgWidth} ${midY}`);
     trailingTerminalPathD = segments.join(" ");
 
-    trailingClusterPoint = { x: trailingExitCornerX, y: topY };
+    trailingClusterPoint = { x: trailingExitCornerX, y: midY };
   }
 
   const result: CompactCircuitGeometry = {
@@ -378,6 +406,7 @@ export function computeCompactCircuitGeometry(params: {
     svgWidth,
     svgHeight,
     topY,
+    midY,
     bottomY,
     barsPerColumn: barsPerCol,
     months,

@@ -123,7 +123,6 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
 }
 
   const hasMorePages = loadedPage < totalPages;
-  const hasNextContinuation = hasMorePages || geometry.months.length > 4;
   const maxMonthFocus = Math.max(0, geometry.months.length - 1);
   const canSlideRight = windowStartIdx < maxMonthFocus;
 
@@ -181,10 +180,10 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
       `M ${last.terminalX} ${last.terminalY}`,
       `L ${geometry.trailingExitCornerX} ${last.terminalY}`,
     ];
-    if (last.terminalY !== geometry.topY) {
-      parts.push(`L ${geometry.trailingExitCornerX} ${geometry.topY}`);
+    if (last.terminalY !== geometry.midY) {
+      parts.push(`L ${geometry.trailingExitCornerX} ${geometry.midY}`);
     }
-    parts.push(`L ${renderedSvgWidth} ${geometry.topY}`);
+    parts.push(`L ${renderedSvgWidth} ${geometry.midY}`);
     return parts.join(" ");
   }, [geometry, renderedSvgWidth]);
 
@@ -283,7 +282,7 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
                 })
               )}
 
-              {/* Overflow op-ind rendered using real stat++.svg after 3rd column */}
+              {/* Overflow op-ind rendered using real stat++.svg on the vertical trace spine */}
               {month.overflowNode && (
                 <g
                   transform={`translate(${month.overflowNode.x - 27}, ${month.overflowNode.y - 19.5})`}
@@ -330,7 +329,7 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
             </g>
           ))}
 
-          {/* Inter-month stepped connectors + pent-set.svg clusters + stat -- hazz.svg separators */}
+          {/* Inter-month stepped connectors + hollow hex turns + pent-set.svg + stat -- hazz.svg */}
           {geometry.bridges.map((bridge) => (
             <g key={bridge.id} data-testid={`circuit-bridge-${bridge.monthKey}`}>
               <path
@@ -339,6 +338,15 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
                 stroke="#FA850D"
                 strokeWidth="2.5"
               />
+              {bridge.cornerHexes.map((hex, idx) => (
+                <polygon
+                  key={`${bridge.id}-hex-${idx}`}
+                  points={getHexPointsString(hex.x, hex.y, hex.r)}
+                  fill="#000000"
+                  stroke="#FA850D"
+                  strokeWidth="2.2"
+                />
+              ))}
               {bridge.pentAnchors.map((pt, idx) => (
                 <g
                   key={`${bridge.id}-pent-${idx}`}
@@ -379,7 +387,7 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
             </g>
           ))}
 
-          {/* Trailing exit connector rising to topY and extending cleanly to the full right edge */}
+          {/* Trailing exit connector rising halfway to midY and extending cleanly to the full right edge */}
           {trailingTerminalPath && (
             <g data-testid="circuit-trailing-terminal">
               <path
@@ -388,7 +396,7 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
                 stroke="#FA850D"
                 strokeWidth="2.5"
               />
-              {geometry.trailingExitStartY !== geometry.topY && (
+              {geometry.trailingExitStartY !== geometry.midY && (
                 <polygon
                   points={getHexPointsString(
                     geometry.trailingExitCornerX,
@@ -400,28 +408,16 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
                   strokeWidth="2.2"
                 />
               )}
-              {geometry.trailingClusterPoint &&
-                (hasNextContinuation ? (
-                  <g data-testid="end-node-pents">
-                    <RealEndNodePentsSvg
-                      x={geometry.trailingClusterPoint.x - 30}
-                      y={geometry.trailingClusterPoint.y - 34}
-                      width={78}
-                      height={67}
-                    />
-                  </g>
-                ) : (
-                  <g
-                    data-testid={`pent-set-${geometry.months[geometry.months.length - 1]?.monthKey ?? "end"}`}
-                  >
-                    <RealPentSetSvg
-                      x={geometry.trailingClusterPoint.x - 29}
-                      y={geometry.trailingClusterPoint.y - 22}
-                      width={40}
-                      height={44}
-                    />
-                  </g>
-                ))}
+              {geometry.trailingClusterPoint && (
+                <g data-testid="end-node-pents">
+                  <RealEndNodePentsSvg
+                    x={geometry.trailingClusterPoint.x - 30}
+                    y={geometry.trailingClusterPoint.y - 34}
+                    width={78}
+                    height={67}
+                  />
+                </g>
+              )}
             </g>
           )}
         </svg>
@@ -429,32 +425,27 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
 
       {/* Bottom Bar: 5-slot Sliding Window Indicator ([*]-[*]-[*]-[*]-[X]) & Load next>>>>>>>>>>>> */}
       <div className="pt-2 pb-1 flex flex-wrap items-center justify-between gap-3 font-mono text-xs sm:text-sm">
-        <div className="flex items-center gap-3 text-white/65">
-          <div
-            data-testid="sliding-window-indicator"
-            aria-label="5-slot sliding month window"
-            className="flex items-center gap-1 text-xs"
-          >
-            {windowSlots.map((slot, idx) => (
-              <React.Fragment key={idx}>
-                {idx > 0 && <span className="text-eva-orange/70">-</span>}
-                <span
-                  className={
-                    slot === "cursor"
-                      ? "text-eva-teal font-bold"
-                      : slot === "active"
-                      ? "text-eva-orange"
-                      : "text-white/30"
-                  }
-                >
-                  {slot === "cursor" ? "[X]" : slot === "active" ? "[*]" : "[ ]"}
-                </span>
-              </React.Fragment>
-            ))}
-          </div>
-          <span className="hidden sm:inline text-[11px] text-white/45">
-            Trackpad or Shift+Scroll to pan · Hover op-ind for telemetry · Click node to inspect
-          </span>
+        <div
+          data-testid="sliding-window-indicator"
+          aria-label="5-slot sliding month window"
+          className="flex items-center gap-1 text-xs"
+        >
+          {windowSlots.map((slot, idx) => (
+            <React.Fragment key={idx}>
+              {idx > 0 && <span className="text-eva-orange/70">-</span>}
+              <span
+                className={
+                  slot === "cursor"
+                    ? "text-eva-teal font-bold"
+                    : slot === "active"
+                    ? "text-eva-orange"
+                    : "text-white/30"
+                }
+              >
+                {slot === "cursor" ? "[X]" : slot === "active" ? "[*]" : "[ ]"}
+              </span>
+            </React.Fragment>
+          ))}
         </div>
 
         <button
