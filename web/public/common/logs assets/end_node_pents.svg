@@ -1,0 +1,47 @@
+<svg width="42" height="36" viewBox="0 0 42 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M32 24L29 29.1962H23L20 24L23 18.8038H29L32 24Z" fill="black"/>
+<mask id="stroke0_143_354" fill="white">
+<path d="M32 24L29 29.1962H23L20 24L23 18.8038H29L32 24Z"/>
+</mask>
+<path d="M32 24L29 29.1962H23L20 24L23 18.8038H29L32 24Z" stroke-width="2" stroke="#FA850D" mask="url(#stroke0_143_354)"/>
+<path d="M22 18L19 23.1962H13L10 18L13 12.8038H19L22 18Z" fill="black"/>
+<mask id="stroke1_143_354" fill="white">
+<path d="M22 18L19 23.1962H13L10 18L13 12.8038H19L22 18Z"/>
+</mask>
+<path d="M22 18L19 23.1962H13L10 18L13 12.8038H19L22 18Z" stroke-width="2" stroke="#FA850D" mask="url(#stroke1_143_354)"/>
+<path d="M32 12L29 17.1962H23L20 12L23 6.80385H29L32 12Z" fill="black"/>
+<mask id="stroke2_143_354" fill="white">
+<path d="M32 12L29 17.1962H23L20 12L23 6.80385H29L32 12Z"/>
+</mask>
+<path d="M32 12L29 17.1962H23L20 12L23 6.80385H29L32 12Z" stroke-width="2" stroke="#FA850D" mask="url(#stroke2_143_354)"/>
+<path d="M42 30L39 35.1962H33L30 30L33 24.8038H39L42 30Z" fill="black"/>
+<mask id="stroke3_143_354" fill="white">
+<path d="M42 30L39 35.1962H33L30 30L33 24.8038H39L42 30Z"/>
+</mask>
+<path d="M42 30L39 35.1962H33L30 30L33 24.8038H39L42 30Z" stroke-width="2" stroke="#FA850D" mask="url(#stroke3_143_354)"/>
+<path d="M22 30L19 35.1962H13L10 30L13 24.8038H19L22 30Z" fill="black"/>
+<mask id="stroke4_143_354" fill="white">
+<path d="M22 30L19 35.1962H13L10 30L13 24.8038H19L22 30Z"/>
+</mask>
+<path d="M22 30L19 35.1962H13L10 30L13 24.8038H19L22 30Z" stroke-width="2" stroke="#FA850D" mask="url(#stroke4_143_354)"/>
+<path d="M42 7L39 12.1962H33L30 7L33 1.80385H39L42 7Z" fill="black"/>
+<mask id="stroke5_143_354" fill="white">
+<path d="M42 7L39 12.1962H33L30 7L33 1.80385H39L42 7Z"/>
+</mask>
+<path d="M42 7L39 12.1962H33L30 7L33 1.80385H39L42 7Z" stroke-width="2" stroke="#FA850D" mask="url(#stroke5_143_354)"/>
+<path d="M22 6L19 11.1962H13L10 6L13 0.803848H19L22 6Z" fill="black"/>
+<mask id="stroke6_143_354" fill="white">
+<path d="M22 6L19 11.1962H13L10 6L13 0.803848H19L22 6Z"/>
+</mask>
+<path d="M22 6L19 11.1962H13L10 6L13 0.803848H19L22 6Z" stroke-width="2" stroke="#FA850D" mask="url(#stroke6_143_354)"/>
+<path d="M12 24L9 29.1962H3L0 24L3 18.8038H9L12 24Z" fill="black"/>
+<mask id="stroke7_143_354" fill="white">
+<path d="M12 24L9 29.1962H3L0 24L3 18.8038H9L12 24Z"/>
+</mask>
+<path d="M12 24L9 29.1962H3L0 24L3 18.8038H9L12 24Z" stroke-width="2" stroke="#FA850D" mask="url(#stroke7_143_354)"/>
+<path d="M12 12L9 17.1962H3L0 12L3 6.80385H9L12 12Z" fill="black"/>
+<mask id="stroke8_143_354" fill="white">
+<path d="M12 12L9 17.1962H3L0 12L3 6.80385H9L12 12Z"/>
+</mask>
+<path d="M12 12L9 17.1962H3L0 12L3 6.80385H9L12 12Z" stroke-width="2" stroke="#FA850D" mask="url(#stroke8_143_354)"/>
+</svg>

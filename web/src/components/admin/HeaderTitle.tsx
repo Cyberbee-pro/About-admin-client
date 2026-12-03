@@ -23,7 +23,7 @@ const SEGMENT_NAME_MAP: Record<string, string> = {
   certificates: "Certificates",
   experiences: "experiences",
   projects: "Projects",
-  logs: "System Logs",
+  logs: "logs",
 };
 
 export function HeaderTitle({

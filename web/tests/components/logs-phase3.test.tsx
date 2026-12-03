@@ -1,0 +1,417 @@
+import { describe, test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import React from "react";
+import { renderToString } from "react-dom/server";
+import { ILogEntry } from "@/lib/api/types";
+import {
+  clearCompactCircuitGeometryCache,
+  computeCompactCircuitGeometry,
+  computeDynamicBarsPerColumn,
+  computeSlidingWindowSlots,
+} from "@/app/admin/logs/circuitLayout";
+import { LogsCompactCircuitView, resolveFocusedMonthIndex } from "@/app/admin/logs/components/LogsCompactCircuitView";
+import { LogsDetailView } from "@/app/admin/logs/components/LogsDetailView";
+import { OpIndTooltip } from "@/app/admin/logs/components/OpIndTooltip";
+
+function makeLog(overrides: Partial<ILogEntry> = {}): ILogEntry {
+  return {
+    _id: "670fa123456789abcdef2001",
+    timestamp: "2026-01-10T09:00:00.000Z",
+    level: "INFO",
+    method: "GET",
+    endpoint: "/api/v1/projects",
+    statusCode: 200,
+    ip: "127.0.0.1",
+    userAgent: "Mozilla/5.0",
+    visits: 1,
+    message: "GET /api/v1/projects 200",
+    metadata: {},
+    stack: null,
+    ...overrides,
+  };
+}
+
+function makeMonthLogs(
+  monthPrefix: string,
+  count: number,
+  extra?: Partial<ILogEntry>
+): ILogEntry[] {
+  const list: ILogEntry[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const day = String((i % 27) + 1).padStart(2, "0");
+    const min = String(i % 59).padStart(2, "0");
+    list.push(
+      makeLog({
+        _id: `${monthPrefix}-${i + 1}`,
+        timestamp: `${monthPrefix}-${day}T10:${min}:00.000Z`,
+        endpoint: `/api/v1/projects/${i + 1}`,
+        ...extra,
+      })
+    );
+  }
+  return list;
+}
+
+describe("Phase 3 — Procedural Compact Circuit Geometry & Memoization", () => {
+  beforeEach(() => {
+    clearCompactCircuitGeometryCache();
+  });
+
+  test("groups chronological UTC months, alternates column directions, computes severity bridges, and memoizes cache hits", () => {
+    const logs: ILogEntry[] = [
+      // Out-of-order input (as returned newest-first by backend) -> should still build Jan, Feb, APR
+      ...makeMonthLogs("2026-04", 10, { level: "WARN", statusCode: 404 }),
+      ...makeMonthLogs("2026-02", 5, { level: "ERROR", statusCode: 500 }),
+      ...makeMonthLogs("2026-01", 3, { level: "INFO", statusCode: 200 }),
+    ];
+
+    const geom1 = computeCompactCircuitGeometry({
+      logs,
+      filterKey: "ALL|date:|month:|year:",
+      datasetVersion: 1,
+      barsPerColumn: 8,
+      expandedMonths: {},
+    });
+
+    // Months sorted chronologically left-to-right
+    assert.deepEqual(
+      geom1.months.map((m) => `${m.monthKey}:${m.label}`),
+      ["2026-01:Jan", "2026-02:Feb", "2026-04:APR"]
+    );
+    // Column count adapts dynamically: 3 logs -> 1 col, 5 logs -> 1 col, 10 logs -> 2 cols (down -> up)
+    assert.equal(geom1.months[0].columns.length, 1);
+    assert.equal(geom1.months[1].columns.length, 1);
+    assert.equal(geom1.months[2].columns.length, 2);
+    assert.equal(geom1.months[2].columns[0].direction, "down");
+    assert.equal(geom1.months[2].columns[1].direction, "up");
+    assert.equal(geom1.months[2].columns[0].bars.length, 8);
+    assert.equal(geom1.months[2].columns[1].bars.length, 2);
+
+    // Bridges carry severity color of preceding month
+    assert.equal(geom1.bridges.length, 2);
+    assert.equal(geom1.bridges[0].separatorColorVar, "var(--eva-teal)");
+    assert.equal(geom1.bridges[1].separatorColorVar, "var(--eva-red)");
+
+    // Exact cache hit preserves object identity
+    const geomCached = computeCompactCircuitGeometry({
+      logs,
+      filterKey: "ALL|date:|month:|year:",
+      datasetVersion: 1,
+      barsPerColumn: 8,
+      expandedMonths: {},
+    });
+    assert.strictEqual(geomCached, geom1);
+  });
+
+  test("renders overflow op-ind on Column 3's final N-th slot when month > 3*barsPerColumn, expands up to +2 columns max, and extends terminal trace at midY to full right", () => {
+    const heavyMonth = makeMonthLogs("2026-03", 50); // 3*8 = 24 base, 5*8 = 40 max
+
+    const collapsed = computeCompactCircuitGeometry({
+      logs: heavyMonth,
+      filterKey: "heavy",
+      datasetVersion: 1,
+      barsPerColumn: 8,
+      expandedMonths: {},
+    });
+
+    assert.equal(collapsed.months[0].columns.length, 3);
+    assert.equal(collapsed.months[0].columns[0].bars.length, 8);
+    assert.equal(collapsed.months[0].columns[1].bars.length, 8);
+    assert.equal(collapsed.months[0].columns[2].bars.length, 7);
+    assert.ok(collapsed.months[0].overflowNode);
+    assert.equal(collapsed.months[0].overflowNode.isExpanded, false);
+    assert.equal(collapsed.months[0].overflowNode.x, collapsed.months[0].columns[2].x);
+    assert.equal(
+      collapsed.months[0].overflowNode.y,
+      collapsed.months[0].columns[1].bars[0].y
+    );
+    assert.ok(collapsed.months[0].overflowNode.y < collapsed.bottomY);
+    assert.equal(collapsed.months[0].overflowNode.hiddenCount, 27);
+    const expectedMidY = Math.round((collapsed.topY + collapsed.bottomY) / 2);
+    assert.equal(collapsed.midY, expectedMidY);
+    assert.equal(collapsed.trailingClusterPoint?.y, expectedMidY);
+    assert.ok(
+      collapsed.trailingTerminalPathD.endsWith(`L ${collapsed.svgWidth} ${expectedMidY}`)
+    );
+
+    const expanded = computeCompactCircuitGeometry({
+      logs: heavyMonth,
+      filterKey: "heavy",
+      datasetVersion: 1,
+      barsPerColumn: 8,
+      expandedMonths: { "2026-03": true },
+    });
+
+    assert.equal(expanded.months[0].columns.length, 5); // +2 lines max
+    assert.equal(expanded.months[0].columns[2].bars.length, 8); // N-th slot on Col 3 restored
+    assert.equal(expanded.months[0].columns[3].direction, "up");
+    assert.equal(expanded.months[0].columns[4].direction, "down");
+    assert.equal(expanded.months[0].columns[4].bars.length, 7);
+    assert.ok(expanded.months[0].overflowNode);
+    assert.equal(expanded.months[0].overflowNode.isExpanded, true);
+    // Overflow node sits on Column 5's vertical spine immediately below its 7th bar
+    assert.equal(expanded.months[0].overflowNode.x, expanded.months[0].columns[4].x);
+    assert.equal(
+      expanded.months[0].overflowNode.y,
+      expanded.months[0].columns[4].bars[6].y + 36
+    );
+    assert.ok(expanded.months[0].overflowNode.y < expanded.bottomY);
+    assert.equal(expanded.months[0].overflowNode.hiddenCount, 11);
+
+    // Concrete case (37 logs, barsPerColumn=12): expanded places stat++.svg on Col 4 vertical spine above 37th bar,
+    // keeps Col 3 -> Col 4 bottom turn flat at bottomY, and routes 4-col inter-month bridge vertically through stat -- hazz.svg
+    const novExpanded = computeCompactCircuitGeometry({
+      logs: [...makeMonthLogs("2026-11", 37), ...makeMonthLogs("2026-12", 5)],
+      filterKey: "nov-37-bridged",
+      datasetVersion: 1,
+      barsPerColumn: 12,
+      expandedMonths: { "2026-11": true },
+    });
+    assert.equal(novExpanded.months[0].columns.length, 4);
+    assert.equal(novExpanded.months[0].columns[3].direction, "up");
+    assert.equal(novExpanded.months[0].columns[3].bars.length, 1);
+    assert.ok(novExpanded.months[0].overflowNode);
+    assert.equal(novExpanded.months[0].overflowNode.x, novExpanded.months[0].columns[3].x);
+    assert.equal(
+      novExpanded.months[0].overflowNode.y,
+      novExpanded.months[0].columns[3].bars[0].y - 36
+    );
+    assert.equal(novExpanded.months[0].overflowNode.hiddenCount, 0);
+    // Col 3 -> Col 4 bottom turn is a flat horizontal line at y = bottomY
+    const col3X = novExpanded.months[0].columns[2].x;
+    const col4X = novExpanded.months[0].columns[3].x;
+    assert.ok(
+      novExpanded.months[0].spinePathD.includes(
+        `L ${col3X} ${novExpanded.bottomY} L ${col4X} ${novExpanded.bottomY} L ${col4X} ${novExpanded.topY}`
+      )
+    );
+    // 4-col bridge routes directly from (terminalX, topY) through bridgeRiserX without an extra drop line,
+    // enters next month at bottomY, and alternates next month's columns bottom -> top
+    const bridgeNov = novExpanded.bridges[0];
+    assert.ok(bridgeNov);
+    assert.equal(bridgeNov.cornerHexes.length, 1);
+    assert.equal(bridgeNov.cornerHexes[0].x, bridgeNov.riserX);
+    assert.equal(bridgeNov.cornerHexes[0].y, novExpanded.bottomY);
+    assert.equal(
+      bridgeNov.pathD,
+      `M ${col4X} ${novExpanded.topY} L ${bridgeNov.riserX} ${novExpanded.topY} L ${bridgeNov.riserX} ${novExpanded.bottomY} L ${novExpanded.months[1].startX} ${novExpanded.bottomY}`
+    );
+    assert.equal(novExpanded.months[1].entryHexY, novExpanded.bottomY);
+    assert.equal(novExpanded.months[1].columns[0].direction, "up");
+
+    // Concrete case (65 logs, barsPerColumn=12): expanded places stat++.svg at slot 59 on Col 5 vertical spine
+    const decExpanded = computeCompactCircuitGeometry({
+      logs: makeMonthLogs("2026-12", 65),
+      filterKey: "dec-65",
+      datasetVersion: 1,
+      barsPerColumn: 12,
+      expandedMonths: { "2026-12": true },
+    });
+    assert.equal(decExpanded.months[0].columns.length, 5);
+    assert.equal(decExpanded.months[0].columns[4].direction, "down");
+    assert.equal(decExpanded.months[0].columns[4].bars.length, 11);
+    assert.ok(decExpanded.months[0].overflowNode);
+    assert.equal(decExpanded.months[0].overflowNode.x, decExpanded.months[0].columns[4].x);
+    assert.equal(
+      decExpanded.months[0].overflowNode.y,
+      decExpanded.months[0].columns[4].bars[10].y + 36
+    );
+    assert.equal(decExpanded.months[0].overflowNode.hiddenCount, 6);
+  });
+
+  test("computeDynamicBarsPerColumn, resolveFocusedMonthIndex, and computeSlidingWindowSlots enforce non-clipping bounds & monthKey focus", () => {
+    assert.equal(computeDynamicBarsPerColumn(0), 8);
+    assert.equal(computeDynamicBarsPerColumn(200), 4);
+    const narrowBars = computeDynamicBarsPerColumn(500);
+    assert.equal(narrowBars, 9);
+    assert.equal(computeDynamicBarsPerColumn(600), 12);
+
+    // Narrow height 500px produces geometry whose svgHeight fits inside 500px without clipping bottom bars
+    const narrowGeom = computeCompactCircuitGeometry({
+      logs: makeMonthLogs("2026-01", 25),
+      filterKey: "narrow-500",
+      datasetVersion: 1,
+      barsPerColumn: narrowBars,
+      expandedMonths: {},
+    });
+    assert.ok(narrowGeom.svgHeight <= 500);
+
+    // Focused month persists by monthKey when older months are prepended after pagination
+    const beforePrepend = [{ monthKey: "2026-01" }, { monthKey: "2026-02" }];
+    const afterPrepend = [
+      { monthKey: "2025-11" },
+      { monthKey: "2025-12" },
+      { monthKey: "2026-01" },
+      { monthKey: "2026-02" },
+    ];
+    assert.equal(resolveFocusedMonthIndex(beforePrepend, "2026-02"), 1);
+    assert.equal(resolveFocusedMonthIndex(afterPrepend, "2026-02"), 3);
+
+    assert.deepEqual(computeSlidingWindowSlots(4, 0), [
+      "active",
+      "active",
+      "active",
+      "active",
+      "cursor",
+    ]);
+    assert.deepEqual(computeSlidingWindowSlots(6, 0), [
+      "active",
+      "active",
+      "active",
+      "active",
+      "cursor",
+    ]);
+    assert.deepEqual(computeSlidingWindowSlots(6, 2), [
+      "active",
+      "active",
+      "cursor",
+      "active",
+      "active",
+    ]);
+  });
+});
+
+describe("Phase 3 — Compact Circuit View, @floating-ui/react Tooltip & Cross-Mode Jump", () => {
+  beforeEach(() => {
+    clearCompactCircuitGeometryCache();
+  });
+
+  test("LogsCompactCircuitView renders SVG circuit nodes, overflow purple-slashed op-ind, bridges, and Load next>>>>>>>>>>>>", () => {
+    const logs = [
+      ...makeMonthLogs("2026-01", 30, { visits: 4 }), // triggers overflow (> 24 for barsPerColumn=8)
+      ...makeMonthLogs("2026-02", 4, { level: "ERROR", statusCode: 500 }),
+    ];
+
+    const html = renderToString(
+      <LogsCompactCircuitView
+        logs={logs}
+        filterKey="ALL|date:|month:|year:|m:ALL|r:0|q:"
+        datasetVersion={1}
+        loadedPage={1}
+        totalPages={3}
+        isLoadingOlder={false}
+        onLoadOlder={() => {}}
+        onSelectLog={() => {}}
+      />
+    );
+
+    assert.match(html, /data-testid="logs-compact-viewport"/);
+    assert.match(html, /data-testid="logs-compact-scroll-container"/);
+    assert.match(html, /justify-start/);
+    assert.match(html, /eva-custom-scrollbar/);
+    assert.match(html, /data-testid="logs-compact-svg"/);
+    assert.match(html, /role="group"/);
+    assert.match(html, /preserveAspectRatio="xMinYMin meet"/);
+    assert.match(html, /focus-visible:outline/);
+    assert.match(html, /data-testid="circuit-month-2026-01"/);
+    assert.match(html, /data-columns="3"/);
+    assert.match(html, /data-svg-asset="stat\.svg"/);
+    assert.match(html, /data-testid="overflow-op-ind-2026-01"/);
+    assert.match(html, /data-svg-asset="stat\+\+\.svg"/);
+    assert.match(html, /#7B47DC/);
+    assert.match(html, /data-testid="circuit-bridge-2026-01"/);
+    assert.match(html, /data-svg-asset="stat -- hazz\.svg"/);
+    assert.match(html, /data-svg-asset="pent-set\.svg"/);
+    assert.match(html, /data-testid="end-node-pents"/);
+    assert.match(html, /data-svg-asset="end_node_pents\.svg"/);
+    assert.match(html, /data-testid="sliding-window-indicator"/);
+    assert.doesNotMatch(html, /Trackpad or Shift\+Scroll to pan/);
+    assert.match(html, /Load next&gt;&gt;&gt;&gt;&gt;&gt;&gt;&gt;&gt;&gt;&gt;&gt;/);
+
+    // Trailing exit node always renders end_node_pents.svg regardless of page/month count
+    const singlePageHtml = renderToString(
+      <LogsCompactCircuitView
+        logs={logs}
+        filterKey="single"
+        datasetVersion={1}
+        loadedPage={1}
+        totalPages={1}
+        isLoadingOlder={false}
+        onLoadOlder={() => {}}
+        onSelectLog={() => {}}
+      />
+    );
+    assert.match(singlePageHtml, /data-testid="end-node-pents"/);
+    assert.match(singlePageHtml, /data-svg-asset="end_node_pents\.svg"/);
+    assert.match(singlePageHtml, /data-svg-asset="pent-set\.svg"/);
+  });
+
+  test("OpIndTooltip renders @floating-ui/react cursor-following pill with pointer-events-none", () => {
+    const tooltipSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/app/admin/logs/components/OpIndTooltip.tsx"),
+      "utf8"
+    );
+    assert.match(tooltipSrc, /from "@floating-ui\/react"/);
+    assert.match(tooltipSrc, /autoUpdate/);
+    assert.match(tooltipSrc, /whileElementsMounted:\s*autoUpdate/);
+    assert.match(tooltipSrc, /useFloating/);
+    assert.match(tooltipSrc, /useClientPoint/);
+    assert.match(tooltipSrc, /useHover/);
+    assert.match(tooltipSrc, /offset\(14\)/);
+    assert.match(tooltipSrc, /flip\(\)/);
+    assert.match(tooltipSrc, /shift\(/);
+
+    const html = renderToString(
+      <OpIndTooltip
+        payload={{
+          kind: "log",
+          accentColorVar: "var(--eva-red)",
+          primaryText: "[ERROR] · 12:34:56 UTC · POST /api/v1/projects · 500 · ×2",
+          secondaryText: "Multer limit",
+        }}
+        pointerPoint={{ x: 420, y: 210 }}
+      />
+    );
+
+    assert.match(html, /data-testid="op-ind-floating-tooltip"/);
+    assert.match(html, /pointer-events-none/);
+    assert.match(html, /POST \/api\/v1\/projects · 500 · ×2/);
+  });
+
+  test("Cross-mode click-to-jump preserves data-log-id scrollIntoView + date auto-expand and Shift+Wheel panning", () => {
+    const compactSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/app/admin/logs/components/LogsCompactCircuitView.tsx"),
+      "utf8"
+    );
+    assert.match(compactSrc, /e\.shiftKey/);
+    assert.match(compactSrc, /scrollLeft \+= e\.deltaY/);
+
+    const detailSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/app/admin/logs/components/LogsDetailView.tsx"),
+      "utf8"
+    );
+    assert.match(detailSrc, /scrollIntoView\(\{ behavior: "smooth", block: "center" \}\)/);
+
+    const pageSrc = fs.readFileSync(
+      path.join(process.cwd(), "src/app/admin/logs/page.tsx"),
+      "utf8"
+    );
+    assert.match(pageSrc, /handleSelectLogFromCompact/);
+    assert.match(pageSrc, /writePersistedLogsViewMode\("detail"\)/);
+    assert.match(pageSrc, /2000\)/);
+
+    // LogsDetailView marks highlighted target card cleanly
+    const logs = [
+      makeLog({
+        _id: "jump-target-99",
+        timestamp: "2026-10-17T08:00:00.000Z",
+        dayKey: "2026-10-17",
+      }),
+    ];
+    const html = renderToString(
+      <LogsDetailView
+        logs={logs}
+        sortOrder="newest"
+        loadedPage={1}
+        totalPages={1}
+        isLoadingOlder={false}
+        onLoadOlder={() => {}}
+        highlightedLogId="jump-target-99"
+      />
+    );
+    assert.match(html, /data-log-id="jump-target-99"/);
+    assert.match(html, /ring-2 ring-eva-teal/);
+  });
+});

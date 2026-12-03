@@ -10,6 +10,7 @@
     "test": "tsx --test 'tests/**/*.test.ts' 'tests/**/*.test.tsx'"
   },
   "dependencies": {
+    "@floating-ui/react": "^0.27.20",
     "@hugeicons/core-free-icons": "^4.3.5",
     "@hugeicons/react": "^1.1.10",
     "@react-pdf-viewer/core": "^3.12.0",

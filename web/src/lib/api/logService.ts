@@ -1,40 +1,78 @@
 import { apiClient } from "./client";
-import { LogEntry, LogLevel, ApiPaginatedResponse } from "./types";
+import { ILogEntry, ILogsResponse, LogLevel, NormalizedLogEntry } from "./types";
 import { ServiceAuthOption } from "./projectService";
 
+export type { NormalizedLogEntry } from "./types";
+
 export interface LogFilterParams {
-  date?: string; // YYYY-MM-DD
-  month?: string; // YYYY-MM
-  year?: string; // YYYY
+  date?: string; // YYYY-MM-DD (UTC exact day; takes precedence over month/year)
+  month?: string; // YYYY-MM (UTC month; takes precedence over year)
+  year?: string; // YYYY (UTC full year)
   level?: LogLevel;
   page?: number;
   limit?: number;
 }
 
 /**
- * Browses persisted request logs with pagination, date, and level filters.
- * Limit is clamped between 1 and 500 per backend specification.
- * Requires admin authentication.
+ * Normalizes backend LogEntry fields safely (e.g. defaulting omitted `visits` to 1).
+ */
+export function normalizeLogEntry(entry: ILogEntry): NormalizedLogEntry {
+  return {
+    ...entry,
+    visits:
+      typeof entry.visits === "number" && Number.isFinite(entry.visits) && entry.visits >= 1
+        ? Math.floor(entry.visits)
+        : 1,
+  };
+}
+
+/**
+ * Serializes `GET /api/v1/admin/logs` query parameters adhering strictly to backend precedence:
+ * `date` > `month` > `year`, clamps `limit` to 1..500, and enforces `page >= 1`.
+ */
+export function serializeLogQueryParams(params?: LogFilterParams): Record<string, string | number | undefined> {
+  if (!params) return {};
+
+  const trimmedDate = params.date?.trim() || undefined;
+  const trimmedMonth = !trimmedDate ? params.month?.trim() || undefined : undefined;
+  const trimmedYear = !trimmedDate && !trimmedMonth ? params.year?.trim() || undefined : undefined;
+
+  let clampedLimit: number | undefined;
+  if (params.limit !== undefined && Number.isFinite(params.limit)) {
+    clampedLimit = Math.max(1, Math.min(500, Math.floor(params.limit)));
+  }
+
+  let safePage: number | undefined;
+  if (params.page !== undefined && Number.isFinite(params.page)) {
+    safePage = Math.max(1, Math.floor(params.page));
+  }
+
+  return {
+    date: trimmedDate,
+    month: trimmedMonth,
+    year: trimmedYear,
+    level: params.level,
+    page: safePage,
+    limit: clampedLimit,
+  };
+}
+
+/**
+ * Queries persisted request logs from `GET /api/v1/admin/logs`.
+ * Requires admin authentication (handled via Next.js proxy on client or Bearer header on server).
  */
 export async function getLogs(
   params?: LogFilterParams,
   options?: ServiceAuthOption
-): Promise<ApiPaginatedResponse<LogEntry>> {
-  let clampedLimit: number | undefined;
-  if (params?.limit !== undefined) {
-    clampedLimit = Math.max(1, Math.min(500, params.limit));
-  }
-
-  return apiClient<ApiPaginatedResponse<LogEntry>>("/api/v1/admin/logs", {
+): Promise<ILogsResponse> {
+  const res = await apiClient<ILogsResponse>("/api/v1/admin/logs", {
     method: "GET",
-    params: {
-      date: params?.date,
-      month: params?.month,
-      year: params?.year,
-      level: params?.level,
-      page: params?.page,
-      limit: clampedLimit,
-    },
+    params: serializeLogQueryParams(params),
     auth: options?.adminToken || true,
   });
+
+  return {
+    ...res,
+    data: Array.isArray(res.data) ? res.data.map(normalizeLogEntry) : [],
+  };
 }
