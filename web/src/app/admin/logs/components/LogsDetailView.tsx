@@ -327,6 +327,7 @@ export function DailyTelemetrySummaryPanel({
   items,
   isRankedStream = false,
   isExiting = false,
+  onExitAnimationEnd,
   initialApiVisitsOpen = false,
   initialUnvisitedOpen = false,
 }: {
@@ -334,6 +335,7 @@ export function DailyTelemetrySummaryPanel({
   items: ILogEntry[];
   isRankedStream?: boolean;
   isExiting?: boolean;
+  onExitAnimationEnd?: (e: React.AnimationEvent<HTMLDivElement>) => void;
   initialApiVisitsOpen?: boolean;
   initialUnvisitedOpen?: boolean;
 }) {
@@ -349,6 +351,11 @@ export function DailyTelemetrySummaryPanel({
     <div
       data-testid={`daily-telemetry-summary-${dateLabel}`}
       data-collapsing={isExiting ? "true" : undefined}
+      onAnimationEnd={(e) => {
+        if (!isExiting || e.currentTarget !== e.target) return;
+        if (e.animationName && e.animationName !== "nervDetailBoxExit") return;
+        onExitAnimationEnd?.(e);
+      }}
       className={`ml-0 sm:ml-6 border-[1.5px] border-eva-orange bg-[#0d0d14] p-4 font-mono text-xs sm:text-[13px] space-y-3 ${
         isExiting ? "nerv-detail-box-exit" : "nerv-detail-box-enter"
       }`}
@@ -504,7 +511,14 @@ export function LogsDetailView({
 
   // Step 1: Auto-expand collapsed/collapsing group when jumping to a highlighted log card
   useEffect(() => {
-    if (!targetGroup || (!isTargetCollapsed && !collapsingDates[targetGroup.label])) return;
+    if (
+      !targetGroup ||
+      (!isTargetCollapsed &&
+        !collapsingDates[targetGroup.label] &&
+        !collapsingSummaries[targetGroup.label])
+    ) {
+      return;
+    }
     let cancelled = false;
     const pending = collapseTimersRef.current[targetGroup.label];
     if (pending !== undefined) {
@@ -516,6 +530,9 @@ export function LogsDetailView({
       setCollapsingDates((prev) =>
         prev[targetGroup.label] ? { ...prev, [targetGroup.label]: false } : prev
       );
+      setCollapsingSummaries((prev) =>
+        prev[targetGroup.label] ? { ...prev, [targetGroup.label]: false } : prev
+      );
       setCollapsedDates((prev) =>
         prev[targetGroup.label] ? { ...prev, [targetGroup.label]: false } : prev
       );
@@ -523,7 +540,21 @@ export function LogsDetailView({
     return () => {
       cancelled = true;
     };
-  }, [targetGroup, isTargetCollapsed, collapsingDates]);
+  }, [targetGroup, isTargetCollapsed, collapsingDates, collapsingSummaries]);
+
+  const completeSummaryExpand = (label: string) => {
+    const pending = collapseTimersRef.current[label];
+    if (pending !== undefined) {
+      window.clearTimeout(pending);
+      delete collapseTimersRef.current[label];
+    }
+    setCollapsingSummaries((prev) =>
+      prev[label] ? { ...prev, [label]: false } : prev
+    );
+    setCollapsedDates((prev) =>
+      prev[label] ? { ...prev, [label]: false } : prev
+    );
+  };
 
   const handleToggleDateGroup = (label: string, itemCount: number) => {
     const existingTimer = collapseTimersRef.current[label];
@@ -557,10 +588,8 @@ export function LogsDetailView({
 
     setCollapsingSummaries((prev) => ({ ...prev, [label]: true }));
     collapseTimersRef.current[label] = window.setTimeout(() => {
-      delete collapseTimersRef.current[label];
-      setCollapsingSummaries((prev) => ({ ...prev, [label]: false }));
-      setCollapsedDates((prev) => ({ ...prev, [label]: false }));
-    }, 200);
+      completeSummaryExpand(label);
+    }, 250);
   };
 
   // Step 2: Scroll smoothly into view ONLY after target group is expanded and committed
@@ -597,7 +626,7 @@ export function LogsDetailView({
             {/* Collapsible Date(latest) [Count]-------------------------------- divider matching Log - detail.png */}
             <button
               type="button"
-              aria-expanded={!(isCollapsed || isCollapsing)}
+              aria-expanded={!isCollapsed}
               data-testid={`date-group-toggle-${group.label}`}
               onClick={() => handleToggleDateGroup(group.label, group.items.length)}
               className="w-full flex items-center gap-3 font-mono text-sm sm:text-base text-white hover:text-eva-teal text-left cursor-pointer group"
@@ -623,6 +652,7 @@ export function LogsDetailView({
                 items={group.items}
                 isRankedStream={isRankedStream}
                 isExiting={isSummaryExiting}
+                onExitAnimationEnd={() => completeSummaryExpand(group.label)}
               />
             ) : (
               <div className="space-y-2.5">

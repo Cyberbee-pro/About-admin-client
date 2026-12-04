@@ -767,6 +767,8 @@ describe("Phase 2 — LogsDetailView Cards, Fallbacks, Scrollbar & Pagination", 
 
     const browserLikeWin = {
       ...win,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
       getComputedStyle: () => ({}),
       matchMedia: () => ({ matches: false }),
     };
@@ -811,27 +813,28 @@ describe("Phase 2 — LogsDetailView Cards, Fallbacks, Scrollbar & Pagination", 
         toggleBtn.dispatchEvent({ type: "click" });
       });
 
-      // Cards play reverse exit animation before summary replaces them
+      // Cards play reverse exit animation; aria-expanded remains true until summary replaces cards
       const firstCard = container.querySelector('[data-log-id="rev-0"]');
       const lastCard = container.querySelector('[data-log-id="rev-2"]');
       assert.ok(firstCard && lastCard);
-      assert.equal(toggleBtn.getAttribute("aria-expanded"), "false");
+      assert.equal(toggleBtn.getAttribute("aria-expanded"), "true");
       assert.equal(firstCard.getAttribute("data-collapsing"), "true");
       assert.match(firstCard.getAttribute("class") ?? "", /nerv-detail-box-exit/);
       assert.equal(lastCard.style.animationDelay, "0ms");
       assert.ok(parseInt(firstCard.style.animationDelay, 10) > 0);
 
-      // After reverse collapse finishes, DailyTelemetrySummaryPanel mounts
+      // After reverse collapse finishes, DailyTelemetrySummaryPanel mounts and aria-expanded turns false
       await act(async () => {
         await new Promise((r) => setTimeout(r, 340));
       });
+      assert.equal(toggleBtn.getAttribute("aria-expanded"), "false");
       assert.equal(container.querySelector('[data-log-id="rev-0"]'), null);
       const summaryPanel = container.querySelector(
         '[data-testid="daily-telemetry-summary-2026-10-17"]'
       );
       assert.ok(summaryPanel);
 
-      // Expanding back plays summary reverse exit first, then restores cards
+      // Expanding back plays summary reverse exit and removes it via onAnimationEnd (or 250ms fallback)
       await act(async () => {
         toggleBtn.dispatchEvent({ type: "click" });
       });
@@ -839,9 +842,50 @@ describe("Phase 2 — LogsDetailView Cards, Fallbacks, Scrollbar & Pagination", 
       assert.match(summaryPanel.getAttribute("class") ?? "", /nerv-detail-box-exit/);
 
       await act(async () => {
-        await new Promise((r) => setTimeout(r, 260));
+        (summaryPanel as unknown as { dispatchEvent: (e: { type: string; animationName?: string }) => void }).dispatchEvent({
+          type: "animationend",
+          animationName: "nervDetailBoxExit",
+        });
       });
       assert.ok(container.querySelector('[data-log-id="rev-0"]'));
+
+      // Highlight jump while summary is exiting clears collapsingSummaries cleanly and keeps group expanded
+      await act(async () => {
+        toggleBtn.dispatchEvent({ type: "click" });
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 340));
+      });
+      await act(async () => {
+        toggleBtn.dispatchEvent({ type: "click" });
+      });
+      const exitingSummary = container.querySelector(
+        '[data-testid="daily-telemetry-summary-2026-10-17"]'
+      );
+      assert.ok(exitingSummary);
+      assert.equal(exitingSummary.getAttribute("data-collapsing"), "true");
+
+      await act(async () => {
+        root.render(
+          <LogsDetailView
+            logs={logs}
+            sortOrder="newest"
+            loadedPage={1}
+            totalPages={1}
+            isLoadingOlder={false}
+            onLoadOlder={() => {}}
+            highlightedLogId="rev-1"
+          />
+        );
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 270));
+      });
+      assert.equal(
+        container.querySelector('[data-testid="daily-telemetry-summary-2026-10-17"]'),
+        null
+      );
+      assert.ok(container.querySelector('[data-log-id="rev-1"]'));
     } finally {
       await act(async () => {
         root.unmount();

@@ -35,6 +35,15 @@ export interface LogsCompactCircuitViewProps {
   initialExpandedMonths?: Record<string, boolean>;
 }
 
+const COLLAPSE_BAR_OFFSET_MS = 16;
+
+function omitKey<T>(map: Record<string, T>, key: string): Record<string, T> {
+  if (!(key in map)) return map;
+  const next = { ...map };
+  delete next[key];
+  return next;
+}
+
 export function resolveFocusedMonthIndex(
   months: ReadonlyArray<{ monthKey: string }>,
   focusedMonthKey: string | null
@@ -65,14 +74,8 @@ export function LogsCompactCircuitView({
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [tooltipPayload, setTooltipPayload] = useState<OpIndTooltipPayload | null>(null);
   const [pointerPoint, setPointerPoint] = useState<{ x: number; y: number } | null>(null);
-  const [expandedBurst, setExpandedBurst] = useState<{
-    monthKey: string;
-    minBarIndex: number;
-  } | null>(null);
-  const [collapsingBurst, setCollapsingBurst] = useState<{
-    monthKey: string;
-    startBarIndex: number;
-  } | null>(null);
+  const [expandedBursts, setExpandedBursts] = useState<Record<string, number>>({});
+  const [collapsingBursts, setCollapsingBursts] = useState<Record<string, number>>({});
   const collapseTimersRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
@@ -134,7 +137,7 @@ export function LogsCompactCircuitView({
     if (existingTimer !== undefined) {
       window.clearTimeout(existingTimer);
       delete collapseTimersRef.current[monthKey];
-      setCollapsingBurst((prev) => (prev?.monthKey === monthKey ? null : prev));
+      setCollapsingBursts((prev) => omitKey(prev, monthKey));
     }
 
     if (!currentlyExpanded) {
@@ -142,7 +145,7 @@ export function LogsCompactCircuitView({
       const prevVisibleCount = targetMonth
         ? targetMonth.columns.reduce((sum, col) => sum + col.bars.length, 0)
         : 0;
-      setExpandedBurst({ monthKey, minBarIndex: prevVisibleCount });
+      setExpandedBursts((prev) => ({ ...prev, [monthKey]: prevVisibleCount }));
       setExpandedMonths((prev) => ({
         ...prev,
         [monthKey]: true,
@@ -157,25 +160,29 @@ export function LogsCompactCircuitView({
     const collapsedLimit = BASE_MONTH_COLUMNS * barsPerColumn - 1;
 
     if (canAnimateNervTransitions() && totalVisible > collapsedLimit) {
-      const { totalCollapseMs } = computeCompactCollapseExtinguishDelayMs(
+      const { barDelayMs, totalCollapseMs } = computeCompactCollapseExtinguishDelayMs(
         collapsedLimit,
         collapsedLimit,
         totalVisible
       );
-      setExpandedBurst((prev) => (prev?.monthKey === monthKey ? null : prev));
-      setCollapsingBurst({ monthKey, startBarIndex: collapsedLimit });
+      const collapseDeadlineMs = Math.max(
+        totalCollapseMs + COLLAPSE_BAR_OFFSET_MS,
+        barDelayMs + COLLAPSE_BAR_OFFSET_MS + 220
+      );
+      setExpandedBursts((prev) => omitKey(prev, monthKey));
+      setCollapsingBursts((prev) => ({ ...prev, [monthKey]: collapsedLimit }));
       collapseTimersRef.current[monthKey] = window.setTimeout(() => {
         delete collapseTimersRef.current[monthKey];
-        setCollapsingBurst((prev) => (prev?.monthKey === monthKey ? null : prev));
+        setCollapsingBursts((prev) => omitKey(prev, monthKey));
         setExpandedMonths((prev) => ({
           ...prev,
           [monthKey]: false,
         }));
-      }, totalCollapseMs);
+      }, collapseDeadlineMs);
       return;
     }
 
-    setExpandedBurst((prev) => (prev?.monthKey === monthKey ? null : prev));
+    setExpandedBursts((prev) => omitKey(prev, monthKey));
     setExpandedMonths((prev) => ({
       ...prev,
       [monthKey]: false,
@@ -313,16 +320,18 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
               (sum, c) => sum + c.bars.length,
               0
             );
+            const expandMinBarIndex = expandedBursts[month.monthKey];
+            const collapseStartBarIndex = collapsingBursts[month.monthKey];
             const isActiveExpandBurst =
-              expandedBurst?.monthKey === month.monthKey &&
+              expandMinBarIndex !== undefined &&
               Boolean(month.overflowNode?.isExpanded);
             const isActiveCollapseBurst =
-              collapsingBurst?.monthKey === month.monthKey &&
+              collapseStartBarIndex !== undefined &&
               Boolean(month.overflowNode?.isExpanded);
             const overflowDelayMs = isActiveCollapseBurst
               ? 0
               : isActiveExpandBurst
-              ? Math.max(0, totalVisibleInMonth - (expandedBurst?.minBarIndex ?? 0)) * 18
+              ? Math.max(0, totalVisibleInMonth - expandMinBarIndex) * 18
               : monthTiming?.overflowDelayMs ?? spineDelayMs + 80;
 
             return (
@@ -401,23 +410,23 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
                     const isCollapsingExtraBar =
                       isActiveCollapseBurst &&
                       barTiming !== undefined &&
-                      barTiming.localIndex >= (collapsingBurst?.startBarIndex ?? 0);
+                      barTiming.localIndex >= collapseStartBarIndex;
                     const isExpandedNewBar =
                       isActiveExpandBurst &&
                       barTiming !== undefined &&
-                      barTiming.localIndex >= (expandedBurst?.minBarIndex ?? 0);
+                      barTiming.localIndex >= expandMinBarIndex;
                     const collapseDelayMs =
                       isCollapsingExtraBar && barTiming
                         ? computeCompactCollapseExtinguishDelayMs(
                             barTiming.localIndex,
-                            collapsingBurst?.startBarIndex ?? 0,
+                            collapseStartBarIndex,
                             totalVisibleInMonth
-                          ).barDelayMs + 16
+                          ).barDelayMs + COLLAPSE_BAR_OFFSET_MS
                         : 0;
                     const ignitionDelayMs = isCollapsingExtraBar
                       ? collapseDelayMs
                       : isExpandedNewBar
-                      ? (barTiming.localIndex - (expandedBurst?.minBarIndex ?? 0)) * 18
+                      ? (barTiming.localIndex - expandMinBarIndex) * 18
                       : barTiming?.delayMs ?? spineDelayMs + 45;
                     const barAnimClass = isCollapsingExtraBar
                       ? "nerv-op-ind-extinguish"
@@ -464,7 +473,7 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
                 {/* Overflow op-ind rendered using real stat++.svg on the vertical trace spine */}
                 {month.overflowNode && (
                   <g
-                    key={`overflow-${month.monthKey}-${isActiveCollapseBurst ? "collapsing" : month.overflowNode.isExpanded ? "exp" : "col"}`}
+                    key={month.monthKey}
                     transform={`translate(${month.overflowNode.x - 27}, ${month.overflowNode.y - 19.5})`}
                     role="button"
                     tabIndex={0}
@@ -476,12 +485,8 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
                         ? `Collapse extra columns for ${month.monthKey}`
                         : `Expand ${month.monthKey} inline for +${month.overflowNode.maxExtraColumns} columns`
                     }
-                    className={`${isActiveCollapseBurst ? "nerv-op-ind-extinguish" : "nerv-op-ind-ignite"} cursor-pointer focus:outline-none focus-visible:[outline-style:solid] focus-visible:outline-2 focus-visible:outline-[var(--eva-lime)] focus-visible:outline-offset-2`}
-                    style={{
-                      color: "var(--eva-purple)",
-                      animationDelay: `${overflowDelayMs}ms`,
-                      pointerEvents: "auto",
-                    }}
+                    className="cursor-pointer focus:outline-none focus-visible:[outline-style:solid] focus-visible:outline-2 focus-visible:outline-[var(--eva-lime)] focus-visible:outline-offset-2"
+                    style={{ pointerEvents: "auto" }}
                     onMouseEnter={(e) => {
                       const ov = month.overflowNode!;
                       setHoveredId(`ov-${month.monthKey}`);
@@ -505,11 +510,20 @@ function getHexPointsString(cx: number, cy: number, r: number): string {
                       }
                     }}
                   >
-                    <RealStatPlusPlusSvg
-                      width={54}
-                      height={39}
-                      isHovered={hoveredId === `ov-${month.monthKey}`}
-                    />
+                    <g
+                      key={isActiveCollapseBurst ? "collapsing" : month.overflowNode.isExpanded ? "exp" : "col"}
+                      className={isActiveCollapseBurst ? "nerv-op-ind-extinguish" : "nerv-op-ind-ignite"}
+                      style={{
+                        color: "var(--eva-purple)",
+                        animationDelay: `${overflowDelayMs}ms`,
+                      }}
+                    >
+                      <RealStatPlusPlusSvg
+                        width={54}
+                        height={39}
+                        isHovered={hoveredId === `ov-${month.monthKey}`}
+                      />
+                    </g>
                   </g>
                 )}
               </g>

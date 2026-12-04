@@ -46,11 +46,11 @@ const UNIFORM_WHITE_STYLE: CssVarStyle = {
   "--ascii-accent": "var(--foreground)",
 };
 
-function prefersReducedMotion(): boolean {
+function getReducedMotionMediaQuery(): MediaQueryList | null {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
-    return false;
+    return null;
   }
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return window.matchMedia("(prefers-reduced-motion: reduce)");
 }
 
 /**
@@ -76,11 +76,55 @@ export function AsciiLoader({
   const [frameIndex, setFrameIndex] = useState(0);
 
   useEffect(() => {
-    if (!animate || prefersReducedMotion()) return;
-    const timer = window.setInterval(() => {
-      setFrameIndex((prev) => (prev + 1) % ASCII_LOADER_FRAMES.length);
-    }, 150);
-    return () => window.clearInterval(timer);
+    if (!animate) return;
+
+    const mql = getReducedMotionMediaQuery();
+    let timer: number | undefined;
+
+    const stopTicker = () => {
+      if (timer !== undefined) {
+        window.clearInterval(timer);
+        timer = undefined;
+      }
+    };
+
+    const startTicker = () => {
+      if (timer !== undefined) return;
+      timer = window.setInterval(() => {
+        setFrameIndex((prev) => (prev + 1) % ASCII_LOADER_FRAMES.length);
+      }, 150);
+    };
+
+    if (!mql?.matches) {
+      startTicker();
+    }
+
+    const handleMotionChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        stopTicker();
+      } else {
+        startTicker();
+      }
+    };
+
+    if (mql) {
+      if (typeof mql.addEventListener === "function") {
+        mql.addEventListener("change", handleMotionChange);
+      } else if (typeof mql.addListener === "function") {
+        mql.addListener(handleMotionChange);
+      }
+    }
+
+    return () => {
+      stopTicker();
+      if (mql) {
+        if (typeof mql.removeEventListener === "function") {
+          mql.removeEventListener("change", handleMotionChange);
+        } else if (typeof mql.removeListener === "function") {
+          mql.removeListener(handleMotionChange);
+        }
+      }
+    };
   }, [animate]);
 
   const frameGlyph = ASCII_LOADER_FRAMES[frameIndex];

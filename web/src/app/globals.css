@@ -395,11 +395,13 @@ body {
   .nerv-detail-trace-retreat,
   .nerv-op-ind-extinguish {
     animation: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition: none !important;
+    transition-duration: 0.01ms !important;
     stroke-dashoffset: 0 !important;
     opacity: 1 !important;
     filter: none !important;
-    transform: none !important;
   }
 
   .nerv-trace-pulse {
