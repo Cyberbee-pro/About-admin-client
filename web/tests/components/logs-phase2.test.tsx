@@ -9,6 +9,7 @@ import { ApiClientError } from "@/lib/api/client";
 import { ILogEntry } from "@/lib/api/types";
 import AdminLogsPage, { classifyLogsError } from "@/app/admin/logs/page";
 import {
+  computeDetailRowCollapseTiming,
   DailyTelemetrySummaryPanel,
   LogsDetailView,
 } from "@/app/admin/logs/components/LogsDetailView";
@@ -680,6 +681,211 @@ describe("Phase 2 — LogsDetailView Cards, Fallbacks, Scrollbar & Pagination", 
       assert.equal(toggleBtn.getAttribute("aria-expanded"), "true");
       assert.ok(container.querySelector('[data-log-id="mount-1"]'));
       assert.equal(container.querySelector('[data-testid="daily-telemetry-summary-2026-10-17"]'), null);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      g.window = prev.window;
+      g.document = prev.document;
+      g.Node = prev.Node;
+      g.Element = prev.Element;
+      g.HTMLElement = prev.HTMLElement;
+      g.HTMLIFrameElement = prev.HTMLIFrameElement;
+      g.SVGElement = prev.SVGElement;
+      g.IS_REACT_ACT_ENVIRONMENT = prev.IS_REACT_ACT_ENVIRONMENT;
+    }
+  });
+
+  test("LogsDetailView renders staggered trace sweeps, sequential op-ind ignition, and globals.css reduced-motion keyframes", () => {
+    const logs = Array.from({ length: 22 }, (_, i) =>
+      makeLog({
+        _id: `stagger-${i}`,
+        timestamp: `2026-10-17T10:${String(i).padStart(2, "0")}:00.000Z`,
+        level: i % 3 === 0 ? "ERROR" : i % 2 === 0 ? "WARN" : "INFO",
+        statusCode: i % 3 === 0 ? 500 : i % 2 === 0 ? 404 : 200,
+      })
+    );
+
+    const html = renderToString(
+      <LogsDetailView
+        logs={logs}
+        sortOrder="newest"
+        loadedPage={1}
+        totalPages={1}
+        isLoadingOlder={false}
+        onLoadOlder={() => {}}
+      />
+    );
+
+    assert.match(html, /data-nerv-circuit-root="detail"/);
+    assert.match(html, /data-trace-role="detail-row-trace"/);
+    assert.match(html, /nerv-detail-trace-draw/);
+    assert.match(html, /nerv-detail-box-enter/);
+    assert.match(html, /nerv-op-ind-ignite/);
+    assert.match(html, /data-build-step="0"/);
+    assert.match(html, /data-build-step="21"/);
+    // Row 0 starts at 45ms and capped rows stay at <= 495ms (450ms trace + 45ms op-ind offset)
+    assert.match(html, /animation-delay:0ms/);
+    assert.match(html, /animation-delay:45ms/);
+    assert.match(html, /animation-delay:450ms/);
+    assert.match(html, /animation-delay:495ms/);
+
+    const globalsCss = fs.readFileSync(
+      path.join(process.cwd(), "src/app/globals.css"),
+      "utf8"
+    );
+    assert.match(globalsCss, /@keyframes nervTraceDraw/);
+    assert.match(globalsCss, /@keyframes nervLightStripPulse/);
+    assert.match(globalsCss, /@keyframes nervOpIndIgnite/);
+    assert.match(globalsCss, /@keyframes nervNodePulse/);
+    assert.match(globalsCss, /@keyframes nervDetailBoxEnter/);
+    assert.match(globalsCss, /@keyframes nervDetailBoxExit/);
+    assert.match(globalsCss, /@keyframes nervDetailTraceRetreat/);
+    assert.match(globalsCss, /@keyframes nervOpIndExtinguish/);
+    assert.match(globalsCss, /prefers-reduced-motion:\s*reduce/);
+  });
+
+  test("LogsDetailView plays backwards bottom-to-top collapsing animation before swapping into Daily Telemetry Summary", async () => {
+    const r0 = computeDetailRowCollapseTiming(0, 4);
+    const r3 = computeDetailRowCollapseTiming(3, 4);
+    assert.equal(r3.delayMs, 0);
+    assert.ok(r0.delayMs > r3.delayMs);
+    assert.ok(r0.totalCollapseMs >= 220 && r0.totalCollapseMs <= 420);
+
+    const { doc, win, FakeNode, FakeIFrame } = createMinimalDomHarness();
+    const g = globalThis as Record<string, unknown>;
+    const prev = {
+      window: g.window,
+      document: g.document,
+      Element: g.Element,
+      HTMLElement: g.HTMLElement,
+      HTMLIFrameElement: g.HTMLIFrameElement,
+      SVGElement: g.SVGElement,
+      Node: g.Node,
+      IS_REACT_ACT_ENVIRONMENT: g.IS_REACT_ACT_ENVIRONMENT,
+    };
+
+    const browserLikeWin = {
+      ...win,
+      setTimeout: globalThis.setTimeout.bind(globalThis),
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      getComputedStyle: () => ({}),
+      matchMedia: () => ({ matches: false }),
+    };
+
+    g.window = browserLikeWin;
+    g.document = doc;
+    g.Node = FakeNode;
+    g.Element = FakeNode;
+    g.HTMLElement = FakeNode;
+    g.HTMLIFrameElement = FakeIFrame;
+    g.SVGElement = FakeNode;
+    g.IS_REACT_ACT_ENVIRONMENT = true;
+
+    const logs = [
+      makeLog({ _id: "rev-0", timestamp: "2026-10-17T10:00:00.000Z" }),
+      makeLog({ _id: "rev-1", timestamp: "2026-10-17T09:50:00.000Z" }),
+      makeLog({ _id: "rev-2", timestamp: "2026-10-17T09:40:00.000Z" }),
+    ];
+
+    const container = doc.createElement("div");
+    doc.body.appendChild(container);
+    const root = createRoot(container as unknown as Element);
+
+    try {
+      await act(async () => {
+        root.render(
+          <LogsDetailView
+            logs={logs}
+            sortOrder="newest"
+            loadedPage={1}
+            totalPages={1}
+            isLoadingOlder={false}
+            onLoadOlder={() => {}}
+          />
+        );
+      });
+
+      const toggleBtn = container.querySelector('[data-testid="date-group-toggle-2026-10-17"]');
+      assert.ok(toggleBtn);
+
+      await act(async () => {
+        toggleBtn.dispatchEvent({ type: "click" });
+      });
+
+      // Cards play reverse exit animation; aria-expanded remains true until summary replaces cards
+      const firstCard = container.querySelector('[data-log-id="rev-0"]');
+      const lastCard = container.querySelector('[data-log-id="rev-2"]');
+      assert.ok(firstCard && lastCard);
+      assert.equal(toggleBtn.getAttribute("aria-expanded"), "true");
+      assert.equal(firstCard.getAttribute("data-collapsing"), "true");
+      assert.match(firstCard.getAttribute("class") ?? "", /nerv-detail-box-exit/);
+      assert.equal(lastCard.style.animationDelay, "0ms");
+      assert.ok(parseInt(firstCard.style.animationDelay, 10) > 0);
+
+      // After reverse collapse finishes, DailyTelemetrySummaryPanel mounts and aria-expanded turns false
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 340));
+      });
+      assert.equal(toggleBtn.getAttribute("aria-expanded"), "false");
+      assert.equal(container.querySelector('[data-log-id="rev-0"]'), null);
+      const summaryPanel = container.querySelector(
+        '[data-testid="daily-telemetry-summary-2026-10-17"]'
+      );
+      assert.ok(summaryPanel);
+
+      // Expanding back plays summary reverse exit and removes it via onAnimationEnd (or 250ms fallback)
+      await act(async () => {
+        toggleBtn.dispatchEvent({ type: "click" });
+      });
+      assert.equal(summaryPanel.getAttribute("data-collapsing"), "true");
+      assert.match(summaryPanel.getAttribute("class") ?? "", /nerv-detail-box-exit/);
+
+      await act(async () => {
+        (summaryPanel as unknown as { dispatchEvent: (e: { type: string; animationName?: string }) => void }).dispatchEvent({
+          type: "animationend",
+          animationName: "nervDetailBoxExit",
+        });
+      });
+      assert.ok(container.querySelector('[data-log-id="rev-0"]'));
+
+      // Highlight jump while summary is exiting clears collapsingSummaries cleanly and keeps group expanded
+      await act(async () => {
+        toggleBtn.dispatchEvent({ type: "click" });
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 340));
+      });
+      await act(async () => {
+        toggleBtn.dispatchEvent({ type: "click" });
+      });
+      const exitingSummary = container.querySelector(
+        '[data-testid="daily-telemetry-summary-2026-10-17"]'
+      );
+      assert.ok(exitingSummary);
+      assert.equal(exitingSummary.getAttribute("data-collapsing"), "true");
+
+      await act(async () => {
+        root.render(
+          <LogsDetailView
+            logs={logs}
+            sortOrder="newest"
+            loadedPage={1}
+            totalPages={1}
+            isLoadingOlder={false}
+            onLoadOlder={() => {}}
+            highlightedLogId="rev-1"
+          />
+        );
+      });
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 270));
+      });
+      assert.equal(
+        container.querySelector('[data-testid="daily-telemetry-summary-2026-10-17"]'),
+        null
+      );
+      assert.ok(container.querySelector('[data-log-id="rev-1"]'));
     } finally {
       await act(async () => {
         root.unmount();

@@ -2,7 +2,8 @@
 
 import React from "react";
 import { Achievement } from "@/lib/api/types";
-import { AsciiReveal, AsciiSkeleton } from "ascii-reveal";
+import { AsciiReveal } from "ascii-reveal";
+import { AsciiLoader } from "@/components/AsciiLoader";
 
 export interface AchievementsListProps {
   achievements: Achievement[];
@@ -29,9 +30,12 @@ export function AchievementsList({
 
       <AsciiReveal loading={loading} revealOnMount={false} speed={0.7}>
         {loading ? (
-          <div className="space-y-3 p-2 bg-black/40">
-            <AsciiSkeleton lines={4} />
-          </div>
+          <AsciiLoader
+            variant="list"
+            lines={4}
+            label="SYNCING ACHIEVEMENTS..."
+            compact
+          />
         ) : error ? (
           <div
             data-ascii="surface"

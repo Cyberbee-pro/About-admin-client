@@ -2,7 +2,8 @@
 
 import React from "react";
 import { Certificate } from "@/lib/api/types";
-import { AsciiReveal, AsciiSkeleton } from "ascii-reveal";
+import { AsciiReveal } from "ascii-reveal";
+import { AsciiLoader } from "@/components/AsciiLoader";
 import { formatCertificateDate, isValidCredentialUrl } from "../utils";
 
 export interface CertificatesGridProps {
@@ -30,9 +31,11 @@ export function CertificatesGrid({
 
       <AsciiReveal loading={loading} revealOnMount={false} speed={0.7}>
         {loading ? (
-          <div className="space-y-3 p-4 bg-black/40">
-            <AsciiSkeleton lines={5} />
-          </div>
+          <AsciiLoader
+            variant="list"
+            lines={5}
+            label="SYNCING CERTIFICATES..."
+          />
         ) : error ? (
           <div
             data-ascii="surface"

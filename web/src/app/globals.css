@@ -24,10 +24,10 @@
   --eva-text: #f8f9ff;          /* Crisp bright foreground text */
   --eva-text-muted: #a9adc4;    /* Muted terminal subtext */
 
-  /* ASCII Reveal Theming matching terminal dark theme (#12121b) */
-  --ascii-accent: var(--eva-lime);
-  --ascii-skeleton: var(--eva-lime);
-  --ascii-glyph: rgba(255, 255, 255, 0.45);
+  /* ASCII Reveal & Loader Uniform White Terminal Theming (#12121b) */
+  --ascii-accent: var(--foreground);
+  --ascii-skeleton: var(--foreground);
+  --ascii-glyph: rgba(255, 255, 255, 0.55);
   --ascii-font: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --ascii-surface: #12121b;
 }
@@ -169,13 +169,245 @@ body {
   }
 }
 
+/* NERV / MAGI Circuit Trace Build-In & Sequential op-ind Ignition */
+@keyframes nervTraceDraw {
+  0% {
+    stroke-dashoffset: var(--trace-len, 1);
+    filter: drop-shadow(0 0 8px rgba(255, 168, 52, 0.95)) drop-shadow(0 0 2px #fff6d6);
+  }
+  75% {
+    filter: drop-shadow(0 0 8px rgba(255, 168, 52, 0.95)) drop-shadow(0 0 2px #fff6d6);
+  }
+  100% {
+    stroke-dashoffset: 0;
+    filter: drop-shadow(0 0 2px rgba(255, 140, 26, 0.35));
+  }
+}
+
+@keyframes nervLightStripPulse {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0.68;
+  }
+  50% {
+    opacity: 0.9;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.68;
+  }
+}
+
+@keyframes nervOpIndIgnite {
+  0% {
+    opacity: 0.14;
+    filter: brightness(0.6);
+  }
+  45% {
+    opacity: 1;
+    filter: brightness(1.75) drop-shadow(0 0 8px currentColor);
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+}
+
+@keyframes nervNodePulse {
+  0% {
+    opacity: 0.16;
+    filter: brightness(0.65);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.65) drop-shadow(0 0 7px rgba(255, 168, 52, 0.92));
+  }
+  100% {
+    opacity: 1;
+    filter: brightness(1) drop-shadow(0 0 2px rgba(255, 140, 26, 0.25));
+  }
+}
+
+@keyframes nervDetailTraceSweep {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes nervDetailBoxEnter {
+  0% {
+    opacity: 0;
+    transform: translateX(16px);
+    filter: brightness(1.3);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+    filter: brightness(1);
+  }
+}
+
+@keyframes nervDetailBoxExit {
+  0% {
+    opacity: 1;
+    transform: translateX(0);
+    filter: brightness(1);
+  }
+  35% {
+    opacity: 0.9;
+    filter: brightness(1.3);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(16px);
+    filter: brightness(0.6);
+  }
+}
+
+@keyframes nervDetailTraceRetreat {
+  0% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(0);
+    opacity: 0.25;
+  }
+}
+
+@keyframes nervOpIndExtinguish {
+  0% {
+    opacity: 1;
+    filter: brightness(1);
+  }
+  35% {
+    opacity: 1;
+    filter: brightness(1.6) drop-shadow(0 0 8px currentColor);
+  }
+  100% {
+    opacity: 0.14;
+    filter: brightness(0.6);
+  }
+}
+
+.nerv-trace-draw {
+  stroke-dasharray: var(--trace-len, 1);
+  stroke-dashoffset: var(--trace-len, 1);
+  animation-name: nervTraceDraw;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+.nerv-trace-pulse {
+  stroke-dasharray: 0.14 0.86;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  filter: drop-shadow(0 0 5px rgba(255, 214, 130, 0.9));
+  animation-name: nervLightStripPulse;
+  animation-duration: 2400ms;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-fill-mode: none;
+}
+
+.nerv-op-ind-ignite {
+  opacity: 0.14;
+  filter: brightness(0.6);
+  animation-name: nervOpIndIgnite;
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+.nerv-node-pulse {
+  opacity: 0.16;
+  filter: brightness(0.65);
+  animation-name: nervNodePulse;
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+.nerv-detail-trace-draw {
+  transform-origin: right center;
+  animation-name: nervDetailTraceSweep;
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+.nerv-detail-box-enter {
+  opacity: 0;
+  animation-name: nervDetailBoxEnter;
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+
+.nerv-detail-box-exit {
+  animation-name: nervDetailBoxExit;
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  animation-fill-mode: both;
+}
+
+.nerv-detail-trace-retreat {
+  transform-origin: right center;
+  animation-name: nervDetailTraceRetreat;
+  animation-duration: 200ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  animation-fill-mode: both;
+}
+
+.nerv-op-ind-extinguish {
+  animation-name: nervOpIndExtinguish;
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  animation-fill-mode: both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-testid="liquid-button-wave-layer"],
   [data-testid="liquid-button-wave-layer"] *,
   [data-testid="liquid-bubbles"],
-  [data-testid="liquid-bubbles"] * {
+  [data-testid="liquid-bubbles"] *,
+  [data-ascii-loader],
+  [data-ascii-loader] *,
+  [data-nerv-circuit-root] .nerv-trace-draw,
+  [data-nerv-circuit-root] .nerv-op-ind-ignite,
+  [data-nerv-circuit-root] .nerv-node-pulse,
+  [data-nerv-circuit-root] .nerv-detail-trace-draw,
+  [data-nerv-circuit-root] .nerv-detail-box-enter,
+  [data-nerv-circuit-root] .nerv-detail-box-exit,
+  [data-nerv-circuit-root] .nerv-detail-trace-retreat,
+  [data-nerv-circuit-root] .nerv-op-ind-extinguish,
+  .nerv-trace-draw,
+  .nerv-op-ind-ignite,
+  .nerv-node-pulse,
+  .nerv-detail-trace-draw,
+  .nerv-detail-box-enter,
+  .nerv-detail-box-exit,
+  .nerv-detail-trace-retreat,
+  .nerv-op-ind-extinguish {
+    animation: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+    transition-duration: 0.01ms !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+    filter: none !important;
+  }
+
+  .nerv-trace-pulse {
     animation: none !important;
     transition: none !important;
+    opacity: 0 !important;
   }
 }
 

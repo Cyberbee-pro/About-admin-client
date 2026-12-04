@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AsciiReveal, AsciiSkeleton } from "ascii-reveal";
+import { AsciiReveal } from "ascii-reveal";
+import { AsciiLoader } from "@/components/AsciiLoader";
 import { SiteConfig } from "@/lib/api/types";
 import { getConfig } from "@/lib/api/configService";
 
@@ -43,12 +44,14 @@ export function ProfileDetails({ initialConfig }: ProfileDetailsProps) {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-4 text-white font-exo2 select-none" data-testid="profile-details-loading">
-        <AsciiSkeleton variant="terminal" lines={1} widths={["190px"]} animate />
-        <AsciiSkeleton variant="terminal" lines={1} widths={["360px"]} animate />
-        <AsciiSkeleton variant="terminal" lines={1} widths={["300px"]} animate />
-        <AsciiSkeleton variant="terminal" rows={3} width="100%" animate />
-      </div>
+      <AsciiLoader
+        variant="list"
+        lines={4}
+        widths={["190px", "360px", "300px", "100%"]}
+        label="SYNCING PILOT DOSSIER..."
+        data-testid="profile-details-loading"
+        className="bg-transparent border-white/15"
+      />
     );
   }
 

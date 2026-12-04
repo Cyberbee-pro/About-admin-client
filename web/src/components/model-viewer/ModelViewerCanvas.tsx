@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { animate, type JSAnimation } from "animejs";
+import { AsciiLoader } from "@/components/AsciiLoader";
 import {
   analyzeAndPrepareModel,
   applyExplosionAmount,
@@ -533,9 +534,14 @@ export function ModelViewerCanvas({
     >
       <div ref={containerRef} className="w-full h-full" />
       {status === "loading" && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/45 font-mono text-xs text-white/85 uppercase tracking-wider">
-          Loading 3D Mesh...
-        </div>
+        <AsciiLoader
+          variant="overlay"
+          rows={3}
+          blockWidth={100}
+          blockHeight={40}
+          label="Loading 3D Mesh..."
+          className="bg-black/55"
+        />
       )}
     </div>
   );

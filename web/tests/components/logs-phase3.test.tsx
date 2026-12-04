@@ -2,14 +2,18 @@ import { describe, test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import React from "react";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { ILogEntry } from "@/lib/api/types";
 import {
   clearCompactCircuitGeometryCache,
+  computeCompactCircuitBuildTimeline,
   computeCompactCircuitGeometry,
+  computeCompactCollapseExtinguishDelayMs,
   computeDynamicBarsPerColumn,
   computeSlidingWindowSlots,
+  reversePolylinePathD,
 } from "@/app/admin/logs/circuitLayout";
 import { LogsCompactCircuitView, resolveFocusedMonthIndex } from "@/app/admin/logs/components/LogsCompactCircuitView";
 import { LogsDetailView } from "@/app/admin/logs/components/LogsDetailView";
@@ -413,5 +417,353 @@ describe("Phase 3 — Compact Circuit View, @floating-ui/react Tooltip & Cross-M
     );
     assert.match(html, /data-log-id="jump-target-99"/);
     assert.match(html, /ring-2 ring-eva-teal/);
+  });
+
+  test("Right-to-left circuit light-strip timeline, sequential op-ind ignition delays, and interactive attributes", () => {
+    assert.equal(
+      reversePolylinePathD("M 10 20 L 30 20 L 30 50"),
+      "M 30 50 L 30 20 L 10 20"
+    );
+
+    const multiMonthLogs: ILogEntry[] = [
+      ...makeMonthLogs("2026-01", 6),
+      ...makeMonthLogs("2026-02", 8),
+      ...makeMonthLogs("2026-04", 28),
+    ];
+
+    const geom = computeCompactCircuitGeometry({
+      logs: multiMonthLogs,
+      filterKey: "anim-order",
+      datasetVersion: 1,
+      barsPerColumn: 8,
+      expandedMonths: {},
+    });
+
+    const timeline = computeCompactCircuitBuildTimeline(geom);
+    assert.equal(timeline.trailingDelayMs, 0);
+    assert.ok(timeline.endNodePentsDelayMs > 0);
+
+    const janTiming = timeline.monthTimingByKey.get("2026-01");
+    const febTiming = timeline.monthTimingByKey.get("2026-02");
+    const aprTiming = timeline.monthTimingByKey.get("2026-04");
+    assert.ok(janTiming && febTiming && aprTiming);
+
+    // Rightmost month energizes before middle and leftmost months
+    assert.equal(aprTiming.reverseOrder, 0);
+    assert.equal(febTiming.reverseOrder, 1);
+    assert.equal(janTiming.reverseOrder, 2);
+    assert.ok(aprTiming.spineDelayMs < febTiming.spineDelayMs);
+    assert.ok(febTiming.spineDelayMs < janTiming.spineDelayMs);
+    assert.ok(aprTiming.barStartDelayMs < febTiming.barStartDelayMs);
+
+    // Within a month, op-ind bars step sequentially and stat++.svg ignites right after the final visible bar
+    const aprBars = geom.months[2].columns.flatMap((c) => c.bars);
+    for (let i = 1; i < aprBars.length; i += 1) {
+      const prevBar = timeline.barTimingById.get(aprBars[i - 1].id);
+      const currBar = timeline.barTimingById.get(aprBars[i].id);
+      assert.ok(prevBar && currBar);
+      assert.ok(currBar.delayMs > prevBar.delayMs);
+    }
+    const lastAprBar = timeline.barTimingById.get(aprBars[aprBars.length - 1].id);
+    assert.ok(lastAprBar && aprTiming.overflowDelayMs !== null);
+    assert.ok(aprTiming.overflowDelayMs > lastAprBar.delayMs);
+
+    // Expanded 60-bar heavy month still completes cleanly inside ~1.4s-1.8s budget
+    const heavyGeom = computeCompactCircuitGeometry({
+      logs: makeMonthLogs("2026-05", 65),
+      filterKey: "heavy-65-timing",
+      datasetVersion: 1,
+      barsPerColumn: 12,
+      expandedMonths: { "2026-05": true },
+    });
+    const heavyTimeline = computeCompactCircuitBuildTimeline(heavyGeom);
+    const heavyMonthTiming = heavyTimeline.monthTimingByKey.get("2026-05");
+    assert.ok(heavyMonthTiming && heavyMonthTiming.overflowDelayMs !== null);
+    assert.ok(heavyMonthTiming.overflowDelayMs + 260 <= 1800);
+
+    // Rendered SVG embeds trace paths, ambient pulse overlays, sequential build steps, and interactive buttons
+    const html = renderToString(
+      <LogsCompactCircuitView
+        logs={multiMonthLogs}
+        filterKey="anim-order"
+        datasetVersion={1}
+        loadedPage={1}
+        totalPages={1}
+        isLoadingOlder={false}
+        onLoadOlder={() => {}}
+        onSelectLog={() => {}}
+      />
+    );
+
+    assert.match(html, /data-nerv-circuit-root="compact"/);
+    assert.match(html, /data-trace-role="trailing"/);
+    assert.match(html, /data-trace-role="spine"/);
+    assert.match(html, /data-trace-role="bridge"/);
+    assert.match(html, /data-trace-role="pulse"/);
+    assert.match(html, /nerv-trace-draw/);
+    assert.match(html, /nerv-trace-pulse/);
+    assert.match(html, /nerv-op-ind-ignite/);
+    assert.match(html, /nerv-node-pulse/);
+    assert.match(html, /data-build-step="0"/);
+    assert.match(html, /animation-delay:\d+ms/);
+    assert.match(html, /pointer-events:auto/);
+    assert.match(html, /data-testid="circuit-month-2026-04"[^>]*data-trace-order="0"/);
+    assert.match(html, /data-testid="circuit-month-2026-01"[^>]*data-trace-order="2"/);
+
+    // Compact collapse extinguish stagger runs tail-to-front (last bar = 0ms, earlier bars increase)
+    const tailCollapse = computeCompactCollapseExtinguishDelayMs(34, 23, 35);
+    const midCollapse = computeCompactCollapseExtinguishDelayMs(28, 23, 35);
+    const cutoffCollapse = computeCompactCollapseExtinguishDelayMs(23, 23, 35);
+    assert.equal(tailCollapse.barDelayMs, 0);
+    assert.ok(midCollapse.barDelayMs > tailCollapse.barDelayMs);
+    assert.ok(cutoffCollapse.barDelayMs > midCollapse.barDelayMs);
+    assert.ok(cutoffCollapse.totalCollapseMs <= 420);
+  });
+
+  test("LogsCompactCircuitView isolates per-month collapses, honors +16ms cutoff deadline, and keeps stable overflow button instance", async () => {
+    class CompactFakeNode {
+      nodeType: number;
+      nodeName: string;
+      tagName: string;
+      parentNode: CompactFakeNode | null = null;
+      childNodes: CompactFakeNode[] = [];
+      attributes = new Map<string, string>();
+      style: Record<string, unknown> = {
+        setProperty(k: string, v: string) { this[k] = v; },
+        removeProperty(k: string) { delete this[k]; },
+      };
+      listeners = new Map<string, Set<(e: unknown) => void>>();
+      ownerDocument: CompactFakeDoc;
+      private _text = "";
+      constructor(nodeType: number, nodeName: string, ownerDocument: CompactFakeDoc) {
+        this.nodeType = nodeType;
+        this.nodeName = nodeName;
+        this.tagName = nodeName;
+        this.ownerDocument = ownerDocument;
+      }
+      get firstChild(): CompactFakeNode | null { return this.childNodes[0] ?? null; }
+      get nextSibling(): CompactFakeNode | null {
+        if (!this.parentNode) return null;
+        const idx = this.parentNode.childNodes.indexOf(this);
+        return idx >= 0 ? this.parentNode.childNodes[idx + 1] ?? null : null;
+      }
+      get nodeValue() { return this._text; }
+      set nodeValue(v: string) { this._text = String(v ?? ""); }
+      get textContent(): string {
+        if (this.nodeType === 3 || this.nodeType === 8) return this._text;
+        return this.childNodes.map((c) => c.textContent).join("");
+      }
+      set textContent(v: string) {
+        this._text = String(v ?? "");
+        if (this.nodeType === 1) this.childNodes = [];
+      }
+      appendChild(c: CompactFakeNode) {
+        if (c.parentNode) c.parentNode.removeChild(c);
+        c.parentNode = this;
+        this.childNodes.push(c);
+        return c;
+      }
+      insertBefore(c: CompactFakeNode, ref: CompactFakeNode | null) {
+        if (!ref) return this.appendChild(c);
+        if (c.parentNode) c.parentNode.removeChild(c);
+        const i = this.childNodes.indexOf(ref);
+        if (i === -1) return this.appendChild(c);
+        c.parentNode = this;
+        this.childNodes.splice(i, 0, c);
+        return c;
+      }
+      removeChild(c: CompactFakeNode) {
+        const i = this.childNodes.indexOf(c);
+        if (i >= 0) { this.childNodes.splice(i, 1); c.parentNode = null; }
+        return c;
+      }
+      setAttribute(k: string, v: string) { this.attributes.set(k, String(v)); }
+      getAttribute(k: string) { return this.attributes.get(k) ?? null; }
+      removeAttribute(k: string) { this.attributes.delete(k); }
+      addEventListener(t: string, fn: (e: unknown) => void) {
+        let s = this.listeners.get(t);
+        if (!s) { s = new Set(); this.listeners.set(t, s); }
+        s.add(fn);
+      }
+      removeEventListener(t: string, fn: (e: unknown) => void) { this.listeners.get(t)?.delete(fn); }
+      dispatchEvent(evt: Record<string, unknown>) {
+        const e: {
+          [key: string]: unknown;
+          target: CompactFakeNode;
+          currentTarget: CompactFakeNode;
+          bubbles: boolean;
+          cancelable: boolean;
+          preventDefault: () => void;
+          stopPropagation: () => void;
+        } = {
+          ...evt,
+          target: this,
+          currentTarget: this,
+          bubbles: true,
+          cancelable: true,
+          preventDefault() {},
+          stopPropagation() {},
+        };
+        let cur: CompactFakeNode | null = e.target;
+        while (cur) {
+          e.currentTarget = cur;
+          for (const fn of Array.from(cur.listeners.get(String(evt.type)) ?? [])) fn(e);
+          cur = cur.parentNode;
+        }
+        return true;
+      }
+      querySelector(sel: string): CompactFakeNode | null {
+        const m = /^\[([a-zA-Z0-9_-]+)="([^"]+)"\]$/.exec(sel);
+        const q = [...this.childNodes];
+        while (q.length > 0) {
+          const n = q.shift()!;
+          if (n.nodeType === 1 && m && n.getAttribute(m[1]) === m[2]) return n;
+          q.unshift(...n.childNodes);
+        }
+        return null;
+      }
+    }
+    class CompactFakeDoc {
+      documentElement: CompactFakeNode;
+      body: CompactFakeNode;
+      defaultView: unknown = null;
+      activeElement: CompactFakeNode | null = null;
+      constructor() {
+        this.documentElement = new CompactFakeNode(1, "HTML", this);
+        this.body = new CompactFakeNode(1, "BODY", this);
+        this.documentElement.appendChild(this.body);
+      }
+      createElement(tag: string) { return new CompactFakeNode(1, tag.toUpperCase(), this); }
+      createElementNS(_ns: string, tag: string) { return new CompactFakeNode(1, tag, this); }
+      createTextNode(t: string) { const n = new CompactFakeNode(3, "#text", this); n.nodeValue = t; return n; }
+      createComment(t: string) { const n = new CompactFakeNode(8, "#comment", this); n.nodeValue = t; return n; }
+      addEventListener() {}
+      removeEventListener() {}
+    }
+
+    const doc = new CompactFakeDoc();
+    const g = globalThis as Record<string, unknown>;
+    const prev = {
+      window: g.window,
+      document: g.document,
+      Node: g.Node,
+      Element: g.Element,
+      HTMLElement: g.HTMLElement,
+      SVGElement: g.SVGElement,
+      HTMLIFrameElement: g.HTMLIFrameElement,
+      IS_REACT_ACT_ENVIRONMENT: g.IS_REACT_ACT_ENVIRONMENT,
+    };
+
+    const scheduledDelays: number[] = [];
+    const FakeIFrame = class {};
+    const compactWin = {
+      document: doc,
+      HTMLIFrameElement: FakeIFrame,
+      getComputedStyle: () => ({}),
+      matchMedia: () => ({ matches: false }),
+      setTimeout: (fn: (...args: unknown[]) => void, ms?: number, ...rest: unknown[]) => {
+        if (typeof ms === "number") scheduledDelays.push(ms);
+        return globalThis.setTimeout(fn, ms, ...rest);
+      },
+      clearTimeout: globalThis.clearTimeout.bind(globalThis),
+      addEventListener() {},
+      removeEventListener() {},
+    };
+    doc.defaultView = compactWin;
+
+    g.window = compactWin;
+    g.document = doc;
+    g.Node = CompactFakeNode;
+    g.Element = CompactFakeNode;
+    g.HTMLElement = CompactFakeNode;
+    g.SVGElement = CompactFakeNode;
+    g.HTMLIFrameElement = FakeIFrame;
+    g.IS_REACT_ACT_ENVIRONMENT = true;
+
+    const twoOverflowMonths = [
+      ...makeMonthLogs("2026-01", 26),
+      ...makeMonthLogs("2026-02", 26),
+    ];
+
+    const container = doc.createElement("div");
+    doc.body.appendChild(container);
+    const root = createRoot(container as unknown as Element);
+
+    try {
+      await act(async () => {
+        root.render(
+          <LogsCompactCircuitView
+            logs={twoOverflowMonths}
+            filterKey="two-overflow"
+            datasetVersion={1}
+            loadedPage={1}
+            totalPages={1}
+            isLoadingOlder={false}
+            onLoadOlder={() => {}}
+            onSelectLog={() => {}}
+            initialExpandedMonths={{ "2026-01": true, "2026-02": true }}
+          />
+        );
+      });
+
+      const janBtnBefore = container.querySelector('[data-testid="overflow-op-ind-2026-01"]');
+      const febBtn = container.querySelector('[data-testid="overflow-op-ind-2026-02"]');
+      assert.ok(janBtnBefore && febBtn);
+
+      // Trigger simultaneous collapse of both expanded months back-to-back
+      await act(async () => {
+        janBtnBefore.dispatchEvent({ type: "click" });
+        febBtn.dispatchEvent({ type: "click" });
+      });
+
+      const janMonth = container.querySelector('[data-testid="circuit-month-2026-01"]');
+      const febMonth = container.querySelector('[data-testid="circuit-month-2026-02"]');
+      assert.equal(janMonth?.getAttribute("data-collapsing"), "true");
+      assert.equal(febMonth?.getAttribute("data-collapsing"), "true");
+
+      // Cutoff bar (localIndex 23 of 26 -> barDelayMs 36ms) includes +16ms offset -> 272ms deadline
+      const expectedTotalWithOffset = computeCompactCollapseExtinguishDelayMs(23, 23, 26).totalCollapseMs + 16;
+      assert.equal(expectedTotalWithOffset, 272);
+      assert.ok(
+        scheduledDelays.includes(expectedTotalWithOffset),
+        `collapse deadline must include +16ms offset (${expectedTotalWithOffset}ms), got [${scheduledDelays.join(", ")}]`
+      );
+
+      // Well before 272ms finishes (~100ms), 4th column & cutoff bar stay mounted
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 100));
+      });
+      assert.equal(
+        container.querySelector('[data-testid="circuit-month-2026-01"]')?.getAttribute("data-columns"),
+        "4"
+      );
+
+      // Wait remaining window so both finish cleanly and confirm overflow button node identity persisted
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 220));
+      });
+      const janBtnAfter = container.querySelector('[data-testid="overflow-op-ind-2026-01"]');
+      assert.strictEqual(janBtnAfter, janBtnBefore, "overflow button DOM node must stay stable across collapse");
+      assert.equal(
+        container.querySelector('[data-testid="circuit-month-2026-01"]')?.getAttribute("data-columns"),
+        "3"
+      );
+      assert.equal(
+        container.querySelector('[data-testid="circuit-month-2026-02"]')?.getAttribute("data-columns"),
+        "3"
+      );
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+      g.window = prev.window;
+      g.document = prev.document;
+      g.Node = prev.Node;
+      g.Element = prev.Element;
+      g.HTMLElement = prev.HTMLElement;
+      g.SVGElement = prev.SVGElement;
+      g.HTMLIFrameElement = prev.HTMLIFrameElement;
+      g.IS_REACT_ACT_ENVIRONMENT = prev.IS_REACT_ACT_ENVIRONMENT;
+    }
   });
 });
