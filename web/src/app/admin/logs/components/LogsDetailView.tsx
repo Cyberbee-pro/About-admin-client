@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ILogEntry } from "@/lib/api/types";
+import { canAnimateNervTransitions } from "../circuitLayout";
 import {
   formatUtcTimestamp,
   getUtcDateKey,
@@ -14,6 +15,7 @@ import {
 import {
   getHttpStatusTextClass,
   getLogLevelTextClass,
+  getLogStatusColorVar,
   OpIndIcon,
 } from "./OpIndIcon";
 
@@ -67,15 +69,51 @@ function groupLogsForDetailView(
   return groups;
 }
 
+/**
+ * Computes reverse bottom-to-top stagger delay when collapsing a date group's log cards.
+ */
+export function computeDetailRowCollapseTiming(
+  itemIndexInGroup: number,
+  totalItemsInGroup: number
+): { delayMs: number; totalCollapseMs: number } {
+  const effectiveCount = Math.min(Math.max(1, totalItemsInGroup), 16);
+  if (itemIndexInGroup >= effectiveCount || effectiveCount <= 1) {
+    return { delayMs: 0, totalCollapseMs: 220 };
+  }
+  const stepMs = Math.min(24, Math.floor(180 / (effectiveCount - 1)));
+  const reverseOrder = effectiveCount - 1 - itemIndexInGroup;
+  const maxDelayMs = (effectiveCount - 1) * stepMs;
+  return {
+    delayMs: reverseOrder * stepMs,
+    totalCollapseMs: maxDelayMs + 220,
+  };
+}
+
 function LogDetailCard({
   entry,
+  rowIndex,
+  itemIndexInGroup,
+  groupItemCount,
+  isCollapsing,
   isHighlighted,
 }: {
   entry: ILogEntry;
+  rowIndex: number;
+  itemIndexInGroup: number;
+  groupItemCount: number;
+  isCollapsing: boolean;
   isHighlighted: boolean;
 }) {
   const [metadataExpanded, setMetadataExpanded] = useState(false);
   const [stackExpanded, setStackExpanded] = useState(false);
+
+  const staggerDelayMs = Math.min(rowIndex * 25, 450);
+  const collapseDelayMs = isCollapsing
+    ? computeDetailRowCollapseTiming(itemIndexInGroup, groupItemCount).delayMs
+    : 0;
+  const boxDelayMs = isCollapsing ? collapseDelayMs : staggerDelayMs;
+  const opIndDelayMs = isCollapsing ? collapseDelayMs : staggerDelayMs + 45;
+  const statusColorVar = getLogStatusColorVar(entry.level, entry.statusCode);
 
   const visits = entry.visits ?? 1;
   const userAgentText = resolveLogUserAgent(entry);
@@ -115,7 +153,16 @@ function LogDetailCard({
           className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[2px] bg-eva-orange/85"
           aria-hidden="true"
         />
-        <div className="relative z-10 shrink-0">
+        <div
+          className={`relative z-10 shrink-0 ${
+            isCollapsing ? "nerv-op-ind-extinguish" : "nerv-op-ind-ignite"
+          }`}
+          data-build-step={rowIndex}
+          style={{
+            color: statusColorVar,
+            animationDelay: `${opIndDelayMs}ms`,
+          }}
+        >
           <OpIndIcon
             level={entry.level}
             statusCode={entry.statusCode}
@@ -129,12 +176,26 @@ function LogDetailCard({
       {/* Main orange-bordered NERV card */}
       <article
         data-log-id={entry._id}
+        data-build-step={rowIndex}
+        data-collapsing={isCollapsing ? "true" : undefined}
+        style={{ animationDelay: `${boxDelayMs}ms` }}
         className={`flex-1 min-w-0 border-[1.5px] border-eva-orange bg-[#0d0d14] hover:bg-[#171007] px-3.5 py-2.5 font-mono text-xs sm:text-[13px] transition-all ${
+          isCollapsing ? "nerv-detail-box-exit" : "nerv-detail-box-enter"
+        } ${
           isHighlighted
             ? "ring-2 ring-eva-teal eva-glow-orange bg-[#171007]"
             : ""
         }`}
       >
+        {/* Staggered horizontal trace sweep along card top edge */}
+        <div
+          aria-hidden="true"
+          data-trace-role="detail-row-trace"
+          className={`h-[2px] w-full mb-1.5 bg-gradient-to-l from-eva-amber via-eva-orange to-eva-orange/25 ${
+            isCollapsing ? "nerv-detail-trace-retreat" : "nerv-detail-trace-draw"
+          }`}
+          style={{ animationDelay: `${boxDelayMs}ms` }}
+        />
         {/* Row 1: Level + UTC Timestamp + Visits badge (Left) | StatusCode + Action slot (Right) */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-eva-orange/25">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -265,12 +326,14 @@ export function DailyTelemetrySummaryPanel({
   dateLabel,
   items,
   isRankedStream = false,
+  isExiting = false,
   initialApiVisitsOpen = false,
   initialUnvisitedOpen = false,
 }: {
   dateLabel: string;
   items: ILogEntry[];
   isRankedStream?: boolean;
+  isExiting?: boolean;
   initialApiVisitsOpen?: boolean;
   initialUnvisitedOpen?: boolean;
 }) {
@@ -285,7 +348,10 @@ export function DailyTelemetrySummaryPanel({
   return (
     <div
       data-testid={`daily-telemetry-summary-${dateLabel}`}
-      className="ml-0 sm:ml-6 border-[1.5px] border-eva-orange bg-[#0d0d14] p-4 font-mono text-xs sm:text-[13px] space-y-3"
+      data-collapsing={isExiting ? "true" : undefined}
+      className={`ml-0 sm:ml-6 border-[1.5px] border-eva-orange bg-[#0d0d14] p-4 font-mono text-xs sm:text-[13px] space-y-3 ${
+        isExiting ? "nerv-detail-box-exit" : "nerv-detail-box-enter"
+      }`}
     >
       <div
         data-testid={`daily-telemetry-scope-${dateLabel}`}
@@ -396,8 +462,38 @@ export function LogsDetailView({
     }
     return initial;
   });
+  const [collapsingDates, setCollapsingDates] = useState<Record<string, boolean>>({});
+  const [collapsingSummaries, setCollapsingSummaries] = useState<Record<string, boolean>>({});
+  const collapseTimersRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    const timers = collapseTimersRef.current;
+    return () => {
+      for (const timerId of Object.values(timers)) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, []);
 
   const isRankedStream = sortOrder === "visits" || sortOrder === "status";
+
+  const { visibleRowIndexById, groupDividerDelayByKey } = useMemo(() => {
+    const rowMap = new Map<string, number>();
+    const dividerMap = new Map<string, number>();
+    let cursor = 0;
+    for (const group of groups) {
+      dividerMap.set(group.groupKey, Math.min(cursor * 25, 450));
+      if (!collapsedDates[group.label]) {
+        for (const item of group.items) {
+          rowMap.set(item._id, cursor);
+          cursor += 1;
+        }
+      } else {
+        cursor += 1;
+      }
+    }
+    return { visibleRowIndexById: rowMap, groupDividerDelayByKey: dividerMap };
+  }, [groups, collapsedDates]);
 
   const targetGroup = useMemo(() => {
     if (!highlightedLogId) return undefined;
@@ -406,12 +502,20 @@ export function LogsDetailView({
 
   const isTargetCollapsed = targetGroup ? Boolean(collapsedDates[targetGroup.label]) : false;
 
-  // Step 1: Auto-expand collapsed group when jumping to a highlighted log card
+  // Step 1: Auto-expand collapsed/collapsing group when jumping to a highlighted log card
   useEffect(() => {
-    if (!targetGroup || !isTargetCollapsed) return;
+    if (!targetGroup || (!isTargetCollapsed && !collapsingDates[targetGroup.label])) return;
     let cancelled = false;
+    const pending = collapseTimersRef.current[targetGroup.label];
+    if (pending !== undefined) {
+      window.clearTimeout(pending);
+      delete collapseTimersRef.current[targetGroup.label];
+    }
     queueMicrotask(() => {
       if (cancelled) return;
+      setCollapsingDates((prev) =>
+        prev[targetGroup.label] ? { ...prev, [targetGroup.label]: false } : prev
+      );
       setCollapsedDates((prev) =>
         prev[targetGroup.label] ? { ...prev, [targetGroup.label]: false } : prev
       );
@@ -419,7 +523,45 @@ export function LogsDetailView({
     return () => {
       cancelled = true;
     };
-  }, [targetGroup, isTargetCollapsed]);
+  }, [targetGroup, isTargetCollapsed, collapsingDates]);
+
+  const handleToggleDateGroup = (label: string, itemCount: number) => {
+    const existingTimer = collapseTimersRef.current[label];
+    if (existingTimer !== undefined) {
+      window.clearTimeout(existingTimer);
+      delete collapseTimersRef.current[label];
+      setCollapsingDates((prev) => (prev[label] ? { ...prev, [label]: false } : prev));
+      setCollapsingSummaries((prev) => (prev[label] ? { ...prev, [label]: false } : prev));
+      return;
+    }
+
+    const currentlyCollapsed = Boolean(collapsedDates[label]);
+    if (!canAnimateNervTransitions()) {
+      setCollapsedDates((prev) => ({
+        ...prev,
+        [label]: !currentlyCollapsed,
+      }));
+      return;
+    }
+
+    if (!currentlyCollapsed) {
+      const { totalCollapseMs } = computeDetailRowCollapseTiming(0, itemCount);
+      setCollapsingDates((prev) => ({ ...prev, [label]: true }));
+      collapseTimersRef.current[label] = window.setTimeout(() => {
+        delete collapseTimersRef.current[label];
+        setCollapsingDates((prev) => ({ ...prev, [label]: false }));
+        setCollapsedDates((prev) => ({ ...prev, [label]: true }));
+      }, totalCollapseMs);
+      return;
+    }
+
+    setCollapsingSummaries((prev) => ({ ...prev, [label]: true }));
+    collapseTimersRef.current[label] = window.setTimeout(() => {
+      delete collapseTimersRef.current[label];
+      setCollapsingSummaries((prev) => ({ ...prev, [label]: false }));
+      setCollapsedDates((prev) => ({ ...prev, [label]: false }));
+    }, 200);
+  };
 
   // Step 2: Scroll smoothly into view ONLY after target group is expanded and committed
   useEffect(() => {
@@ -442,23 +584,22 @@ export function LogsDetailView({
   return (
     <div
       data-testid="logs-detail-viewport"
+      data-nerv-circuit-root="detail"
       className="h-[calc(100vh-14.5rem)] min-h-[340px] overflow-y-auto eva-custom-scrollbar pr-2 sm:pr-4 space-y-5"
     >
       {groups.map((group) => {
         const isCollapsed = Boolean(collapsedDates[group.label]);
+        const isCollapsing = Boolean(collapsingDates[group.label]);
+        const isSummaryExiting = Boolean(collapsingSummaries[group.label]);
+        const dividerDelayMs = groupDividerDelayByKey.get(group.groupKey) ?? 0;
         return (
           <section key={group.groupKey} className="space-y-2.5">
             {/* Collapsible Date(latest) [Count]-------------------------------- divider matching Log - detail.png */}
             <button
               type="button"
-              aria-expanded={!isCollapsed}
+              aria-expanded={!(isCollapsed || isCollapsing)}
               data-testid={`date-group-toggle-${group.label}`}
-              onClick={() =>
-                setCollapsedDates((prev) => ({
-                  ...prev,
-                  [group.label]: !prev[group.label],
-                }))
-              }
+              onClick={() => handleToggleDateGroup(group.label, group.items.length)}
               className="w-full flex items-center gap-3 font-mono text-sm sm:text-base text-white hover:text-eva-teal text-left cursor-pointer group"
             >
               <span className="shrink-0 tracking-wide flex items-center gap-2">
@@ -468,7 +609,10 @@ export function LogsDetailView({
                 <span>{`${group.label} [${group.items.length}]`}</span>
               </span>
               <span
-                className="flex-1 border-b border-dashed border-white/50 group-hover:border-eva-teal/70"
+                className={`flex-1 border-b border-dashed border-white/50 group-hover:border-eva-teal/70 ${
+                  isCollapsing ? "nerv-detail-trace-retreat" : "nerv-detail-trace-draw"
+                }`}
+                style={{ animationDelay: `${isCollapsing ? 0 : dividerDelayMs}ms` }}
                 aria-hidden="true"
               />
             </button>
@@ -478,13 +622,18 @@ export function LogsDetailView({
                 dateLabel={group.label}
                 items={group.items}
                 isRankedStream={isRankedStream}
+                isExiting={isSummaryExiting}
               />
             ) : (
               <div className="space-y-2.5">
-                {group.items.map((entry) => (
+                {group.items.map((entry, itemIdx) => (
                   <LogDetailCard
                     key={entry._id}
                     entry={entry}
+                    rowIndex={visibleRowIndexById.get(entry._id) ?? 0}
+                    itemIndexInGroup={itemIdx}
+                    groupItemCount={group.items.length}
+                    isCollapsing={isCollapsing}
                     isHighlighted={highlightedLogId === entry._id}
                   />
                 ))}

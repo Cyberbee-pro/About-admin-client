@@ -103,6 +103,223 @@ export interface CompactCircuitGeometry {
   trailingTerminalPathD: string;
 }
 
+export interface CircuitBarTiming {
+  delayMs: number;
+  step: number;
+  localIndex: number;
+}
+
+export interface CompactCircuitMonthTiming {
+  monthKey: string;
+  reverseOrder: number;
+  spineDelayMs: number;
+  spineDurationMs: number;
+  barStartDelayMs: number;
+  barStepMs: number;
+  overflowDelayMs: number | null;
+  overflowStep: number | null;
+  hexDelayMs: number[];
+}
+
+export interface CompactCircuitBridgeTiming {
+  bridgeId: string;
+  monthKey: string;
+  pathDelayMs: number;
+  pathDurationMs: number;
+  pentDelayMs: number;
+  separatorDelayMs: number;
+  hexDelayMs: number;
+}
+
+export interface CompactCircuitBuildTimeline {
+  trailingDelayMs: number;
+  trailingDurationMs: number;
+  endNodePentsDelayMs: number;
+  trailingHexDelayMs: number;
+  monthTimingByKey: Map<string, CompactCircuitMonthTiming>;
+  bridgeTimingById: Map<string, CompactCircuitBridgeTiming>;
+  barTimingById: Map<string, CircuitBarTiming>;
+}
+
+/**
+ * Returns true when running in a browser environment supporting CSS animations
+ * and the user has not requested `prefers-reduced-motion: reduce`.
+ */
+export function canAnimateNervTransitions(): boolean {
+  if (
+    typeof window === "undefined" ||
+    typeof window.getComputedStyle !== "function"
+  ) {
+    return false;
+  }
+  if (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Computes reverse collapse stagger delay (tail bar -> collapsed cutoff) when
+ * folding an expanded month back to `BASE_MONTH_COLUMNS`.
+ */
+export function computeCompactCollapseExtinguishDelayMs(
+  localIndex: number,
+  startBarIndex: number,
+  totalVisibleInMonth: number
+): { barDelayMs: number; totalCollapseMs: number } {
+  const collapsingCount = Math.max(0, totalVisibleInMonth - startBarIndex);
+  if (collapsingCount <= 0) {
+    return { barDelayMs: 0, totalCollapseMs: 220 };
+  }
+  const stepMs =
+    collapsingCount <= 1
+      ? 0
+      : Math.max(6, Math.min(18, Math.floor(160 / (collapsingCount - 1))));
+  const reverseOrder = Math.max(0, totalVisibleInMonth - 1 - localIndex);
+  const maxBarDelayMs = (collapsingCount - 1) * stepMs;
+  return {
+    barDelayMs: reverseOrder * stepMs,
+    totalCollapseMs: maxBarDelayMs + 220,
+  };
+}
+
+/**
+ * Reverses an orthogonal `M x y L x y ...` polyline string so SVG `stroke-dashoffset`
+ * animation draws right-to-left while keeping identical geometric coordinates.
+ */
+export function reversePolylinePathD(pathD: string): string {
+  const points = pathD
+    .trim()
+    .split(/(?=[ML])/)
+    .map((segment) => segment.trim().replace(/^[ML]\s*/, ""))
+    .filter(Boolean);
+  if (points.length <= 1) return pathD;
+  const reversed = points.reverse();
+  return reversed
+    .map((pt, idx) => `${idx === 0 ? "M" : "L"} ${pt}`)
+    .join(" ");
+}
+
+/**
+ * Computes deterministic right-to-left light-strip flow delays and per-bar sequential
+ * `op-ind` ignition delays aligned to month trace arrival.
+ */
+export function computeCompactCircuitBuildTimeline(
+  geometry: CompactCircuitGeometry
+): CompactCircuitBuildTimeline {
+  const monthTimingByKey = new Map<string, CompactCircuitMonthTiming>();
+  const bridgeTimingById = new Map<string, CompactCircuitBridgeTiming>();
+  const barTimingById = new Map<string, CircuitBarTiming>();
+
+  const trailingDelayMs = 0;
+  const trailingDurationMs = 220;
+  const endNodePentsDelayMs = 95;
+  const trailingHexDelayMs = 155;
+
+  const monthCount = geometry.months.length;
+  const monthStepMs =
+    monthCount <= 1
+      ? 0
+      : monthCount <= 3
+      ? 280
+      : Math.max(120, Math.floor(820 / monthCount));
+  const spineDurationMs =
+    monthCount <= 3 ? 300 : Math.max(170, Math.round(monthStepMs * 0.95));
+  const bridgeDurationMs =
+    monthCount <= 3 ? 170 : Math.max(115, Math.round(monthStepMs * 0.6));
+
+  let globalBarStep = 0;
+
+  // Iterate right -> left so rightmost months energize earliest
+  for (let mIdx = monthCount - 1; mIdx >= 0; mIdx -= 1) {
+    const month = geometry.months[mIdx];
+    const reverseOrder = monthCount - 1 - mIdx;
+    const spineDelayMs = 190 + reverseOrder * monthStepMs;
+    const barStartDelayMs = spineDelayMs + 45;
+
+    const visibleBars: CircuitBarNode[] = [];
+    for (const col of month.columns) {
+      for (const bar of col.bars) {
+        visibleBars.push(bar);
+      }
+    }
+
+    const totalSlots = visibleBars.length + (month.overflowNode ? 1 : 0);
+    const remainingBudgetMs = Math.max(280, 1450 - barStartDelayMs - 260);
+    const barStepMs =
+      totalSlots <= 1
+        ? 20
+        : Math.max(6, Math.min(22, Math.floor(remainingBudgetMs / totalSlots)));
+
+    visibleBars.forEach((bar, localIdx) => {
+      barTimingById.set(bar.id, {
+        delayMs: barStartDelayMs + localIdx * barStepMs,
+        step: globalBarStep,
+        localIndex: localIdx,
+      });
+      globalBarStep += 1;
+    });
+
+    const overflowDelayMs = month.overflowNode
+      ? barStartDelayMs + visibleBars.length * barStepMs
+      : null;
+    const overflowStep = month.overflowNode ? globalBarStep++ : null;
+
+    const hexCount = month.hexNodes.length;
+    const hexDelayMs = month.hexNodes.map((_, hIdx) => {
+      const reverseFrac =
+        hexCount <= 1 ? 0 : (hexCount - 1 - hIdx) / (hexCount - 1);
+      return spineDelayMs + Math.round(reverseFrac * spineDurationMs * 0.85);
+    });
+
+    monthTimingByKey.set(month.monthKey, {
+      monthKey: month.monthKey,
+      reverseOrder,
+      spineDelayMs,
+      spineDurationMs,
+      barStartDelayMs,
+      barStepMs,
+      overflowDelayMs,
+      overflowStep,
+      hexDelayMs,
+    });
+  }
+
+  for (let bIdx = geometry.bridges.length - 1; bIdx >= 0; bIdx -= 1) {
+    const bridge = geometry.bridges[bIdx];
+    const rightMonth = geometry.months[bIdx + 1];
+    const rightTiming = rightMonth
+      ? monthTimingByKey.get(rightMonth.monthKey)
+      : undefined;
+    const pathDelayMs =
+      (rightTiming ? rightTiming.spineDelayMs : 190) +
+      Math.round(spineDurationMs * 0.65);
+
+    bridgeTimingById.set(bridge.id, {
+      bridgeId: bridge.id,
+      monthKey: bridge.monthKey,
+      pathDelayMs,
+      pathDurationMs: bridgeDurationMs,
+      pentDelayMs: pathDelayMs + Math.round(bridgeDurationMs * 0.25),
+      separatorDelayMs: pathDelayMs + Math.round(bridgeDurationMs * 0.55),
+      hexDelayMs: pathDelayMs + Math.round(bridgeDurationMs * 0.85),
+    });
+  }
+
+  return {
+    trailingDelayMs,
+    trailingDurationMs,
+    endNodePentsDelayMs,
+    trailingHexDelayMs,
+    monthTimingByKey,
+    bridgeTimingById,
+    barTimingById,
+  };
+}
+
 export type WindowSlotKind = "active" | "cursor" | "empty";
 
 const circuitGeometryCache = new Map<string, CompactCircuitGeometry>();

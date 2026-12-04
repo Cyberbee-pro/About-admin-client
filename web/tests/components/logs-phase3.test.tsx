@@ -7,9 +7,12 @@ import { renderToString } from "react-dom/server";
 import { ILogEntry } from "@/lib/api/types";
 import {
   clearCompactCircuitGeometryCache,
+  computeCompactCircuitBuildTimeline,
   computeCompactCircuitGeometry,
+  computeCompactCollapseExtinguishDelayMs,
   computeDynamicBarsPerColumn,
   computeSlidingWindowSlots,
+  reversePolylinePathD,
 } from "@/app/admin/logs/circuitLayout";
 import { LogsCompactCircuitView, resolveFocusedMonthIndex } from "@/app/admin/logs/components/LogsCompactCircuitView";
 import { LogsDetailView } from "@/app/admin/logs/components/LogsDetailView";
@@ -413,5 +416,106 @@ describe("Phase 3 — Compact Circuit View, @floating-ui/react Tooltip & Cross-M
     );
     assert.match(html, /data-log-id="jump-target-99"/);
     assert.match(html, /ring-2 ring-eva-teal/);
+  });
+
+  test("Right-to-left circuit light-strip timeline, sequential op-ind ignition delays, and interactive attributes", () => {
+    assert.equal(
+      reversePolylinePathD("M 10 20 L 30 20 L 30 50"),
+      "M 30 50 L 30 20 L 10 20"
+    );
+
+    const multiMonthLogs: ILogEntry[] = [
+      ...makeMonthLogs("2026-01", 6),
+      ...makeMonthLogs("2026-02", 8),
+      ...makeMonthLogs("2026-04", 28),
+    ];
+
+    const geom = computeCompactCircuitGeometry({
+      logs: multiMonthLogs,
+      filterKey: "anim-order",
+      datasetVersion: 1,
+      barsPerColumn: 8,
+      expandedMonths: {},
+    });
+
+    const timeline = computeCompactCircuitBuildTimeline(geom);
+    assert.equal(timeline.trailingDelayMs, 0);
+    assert.ok(timeline.endNodePentsDelayMs > 0);
+
+    const janTiming = timeline.monthTimingByKey.get("2026-01");
+    const febTiming = timeline.monthTimingByKey.get("2026-02");
+    const aprTiming = timeline.monthTimingByKey.get("2026-04");
+    assert.ok(janTiming && febTiming && aprTiming);
+
+    // Rightmost month energizes before middle and leftmost months
+    assert.equal(aprTiming.reverseOrder, 0);
+    assert.equal(febTiming.reverseOrder, 1);
+    assert.equal(janTiming.reverseOrder, 2);
+    assert.ok(aprTiming.spineDelayMs < febTiming.spineDelayMs);
+    assert.ok(febTiming.spineDelayMs < janTiming.spineDelayMs);
+    assert.ok(aprTiming.barStartDelayMs < febTiming.barStartDelayMs);
+
+    // Within a month, op-ind bars step sequentially and stat++.svg ignites right after the final visible bar
+    const aprBars = geom.months[2].columns.flatMap((c) => c.bars);
+    for (let i = 1; i < aprBars.length; i += 1) {
+      const prevBar = timeline.barTimingById.get(aprBars[i - 1].id);
+      const currBar = timeline.barTimingById.get(aprBars[i].id);
+      assert.ok(prevBar && currBar);
+      assert.ok(currBar.delayMs > prevBar.delayMs);
+    }
+    const lastAprBar = timeline.barTimingById.get(aprBars[aprBars.length - 1].id);
+    assert.ok(lastAprBar && aprTiming.overflowDelayMs !== null);
+    assert.ok(aprTiming.overflowDelayMs > lastAprBar.delayMs);
+
+    // Expanded 60-bar heavy month still completes cleanly inside ~1.4s-1.8s budget
+    const heavyGeom = computeCompactCircuitGeometry({
+      logs: makeMonthLogs("2026-05", 65),
+      filterKey: "heavy-65-timing",
+      datasetVersion: 1,
+      barsPerColumn: 12,
+      expandedMonths: { "2026-05": true },
+    });
+    const heavyTimeline = computeCompactCircuitBuildTimeline(heavyGeom);
+    const heavyMonthTiming = heavyTimeline.monthTimingByKey.get("2026-05");
+    assert.ok(heavyMonthTiming && heavyMonthTiming.overflowDelayMs !== null);
+    assert.ok(heavyMonthTiming.overflowDelayMs + 260 <= 1800);
+
+    // Rendered SVG embeds trace paths, ambient pulse overlays, sequential build steps, and interactive buttons
+    const html = renderToString(
+      <LogsCompactCircuitView
+        logs={multiMonthLogs}
+        filterKey="anim-order"
+        datasetVersion={1}
+        loadedPage={1}
+        totalPages={1}
+        isLoadingOlder={false}
+        onLoadOlder={() => {}}
+        onSelectLog={() => {}}
+      />
+    );
+
+    assert.match(html, /data-nerv-circuit-root="compact"/);
+    assert.match(html, /data-trace-role="trailing"/);
+    assert.match(html, /data-trace-role="spine"/);
+    assert.match(html, /data-trace-role="bridge"/);
+    assert.match(html, /data-trace-role="pulse"/);
+    assert.match(html, /nerv-trace-draw/);
+    assert.match(html, /nerv-trace-pulse/);
+    assert.match(html, /nerv-op-ind-ignite/);
+    assert.match(html, /nerv-node-pulse/);
+    assert.match(html, /data-build-step="0"/);
+    assert.match(html, /animation-delay:\d+ms/);
+    assert.match(html, /pointer-events:auto/);
+    assert.match(html, /data-testid="circuit-month-2026-04"[^>]*data-trace-order="0"/);
+    assert.match(html, /data-testid="circuit-month-2026-01"[^>]*data-trace-order="2"/);
+
+    // Compact collapse extinguish stagger runs tail-to-front (last bar = 0ms, earlier bars increase)
+    const tailCollapse = computeCompactCollapseExtinguishDelayMs(34, 23, 35);
+    const midCollapse = computeCompactCollapseExtinguishDelayMs(28, 23, 35);
+    const cutoffCollapse = computeCompactCollapseExtinguishDelayMs(23, 23, 35);
+    assert.equal(tailCollapse.barDelayMs, 0);
+    assert.ok(midCollapse.barDelayMs > tailCollapse.barDelayMs);
+    assert.ok(cutoffCollapse.barDelayMs > midCollapse.barDelayMs);
+    assert.ok(cutoffCollapse.totalCollapseMs <= 420);
   });
 });
