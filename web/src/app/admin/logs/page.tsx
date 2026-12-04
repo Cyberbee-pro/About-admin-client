@@ -23,6 +23,7 @@ import {
 import { LogsToolbar } from "./components/LogsToolbar";
 import { LogsDetailView } from "./components/LogsDetailView";
 import { LogsCompactCircuitView } from "./components/LogsCompactCircuitView";
+import { AsciiLoader } from "@/components/AsciiLoader";
 
 export interface LogsErrorState {
   status?: number;
@@ -276,18 +277,14 @@ export default function AdminLogsPage() {
 
         {/* Scoped Log Viewport */}
         {isLoading && (!dataset || dataset.entries.length === 0) ? (
-          <div
-            role="status"
+          <AsciiLoader
+            variant="panel"
+            lines={4}
+            label="SYNCING MAGI SYSTEM LOGS..."
+            subtitle="Querying persisted audit telemetry"
+            className="flex-1 min-h-[300px]"
             data-testid="logs-loading-state"
-            className="flex-1 min-h-[300px] border border-eva-orange/40 bg-[#0d0d14] flex flex-col items-center justify-center gap-2 font-mono text-sm text-eva-orange"
-          >
-            <span className="tracking-widest animate-pulse">
-              SYNCING MAGI SYSTEM LOGS...
-            </span>
-            <span className="text-xs text-white/60">
-              Querying persisted audit telemetry
-            </span>
-          </div>
+          />
         ) : filteredLogs.length === 0 ? (
           <div
             data-testid="logs-empty-state"

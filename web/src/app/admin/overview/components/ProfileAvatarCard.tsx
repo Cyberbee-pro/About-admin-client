@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { AsciiReveal, AsciiSkeleton } from "ascii-reveal";
+import { AsciiLoader } from "@/components/AsciiLoader";
 import { getConfig } from "@/lib/api/configService";
 
 export interface ProfileAvatarCardProps {
@@ -71,10 +72,14 @@ export function ProfileAvatarCard({
         {/* Inner Content Area (Inset cleanly inside the orange border & hazard bars) */}
         <div className="absolute top-[6.5%] left-[7%] w-[78%] h-[80%] bg-[#12121b] z-0 overflow-hidden flex items-center justify-center">
           {loading ? (
-            <div className="flex flex-col items-center justify-center p-3 text-center gap-2 text-white/80 font-mono text-xs select-none">
-              <AsciiSkeleton variant="terminal" rows={3} width="100px" height="36px" animate />
-              <span className="tracking-widest text-[11px] text-white/80 animate-pulse">[SYNCING...]</span>
-            </div>
+            <AsciiLoader
+              variant="overlay"
+              rows={3}
+              blockWidth="100px"
+              blockHeight="36px"
+              label="SYNCING..."
+              className="bg-[#12121b]/85"
+            />
           ) : pfpUrl && pfpUrl.trim() !== "" ? (
             <AsciiReveal preset="terminal" duration="fast" speed={0.7} className="w-full h-full">
               <img

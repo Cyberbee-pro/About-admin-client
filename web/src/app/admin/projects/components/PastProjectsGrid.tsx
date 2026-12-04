@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { AsciiReveal, AsciiSkeleton } from "ascii-reveal";
+import { AsciiReveal } from "ascii-reveal";
+import { AsciiLoader } from "@/components/AsciiLoader";
 import { PastProjectsGridProps } from "../contracts";
 import ProjectCard from "./ProjectCard";
 
@@ -21,9 +22,12 @@ export function PastProjectsGrid({
 
       <AsciiReveal loading={loading} revealOnMount={false} speed={0.7}>
         {loading ? (
-          <div className="space-y-3 p-4 bg-black/40" data-testid="projects-loading-skeleton">
-            <AsciiSkeleton lines={5} />
-          </div>
+          <AsciiLoader
+            variant="list"
+            lines={5}
+            label="SYNCING PROJECTS..."
+            data-testid="projects-loading-skeleton"
+          />
         ) : error ? (
           <div
             data-ascii="surface"

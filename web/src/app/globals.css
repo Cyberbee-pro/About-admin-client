@@ -24,10 +24,10 @@
   --eva-text: #f8f9ff;          /* Crisp bright foreground text */
   --eva-text-muted: #a9adc4;    /* Muted terminal subtext */
 
-  /* ASCII Reveal Theming matching terminal dark theme (#12121b) */
-  --ascii-accent: var(--eva-lime);
-  --ascii-skeleton: var(--eva-lime);
-  --ascii-glyph: rgba(255, 255, 255, 0.45);
+  /* ASCII Reveal & Loader Uniform White Terminal Theming (#12121b) */
+  --ascii-accent: var(--foreground);
+  --ascii-skeleton: var(--foreground);
+  --ascii-glyph: rgba(255, 255, 255, 0.55);
   --ascii-font: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --ascii-surface: #12121b;
 }
@@ -173,7 +173,9 @@ body {
   [data-testid="liquid-button-wave-layer"],
   [data-testid="liquid-button-wave-layer"] *,
   [data-testid="liquid-bubbles"],
-  [data-testid="liquid-bubbles"] * {
+  [data-testid="liquid-bubbles"] *,
+  [data-ascii-loader],
+  [data-ascii-loader] * {
     animation: none !important;
     transition: none !important;
   }

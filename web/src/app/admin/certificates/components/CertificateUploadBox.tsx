@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { AsciiSkeleton } from "ascii-reveal";
+import { AsciiLoader } from "@/components/AsciiLoader";
 import { isSafePreviewOrLinkUrl, isSvgFile } from "@/app/admin/projects/utils";
 
 export type UploadTabKey = "icon" | "cert" | "media";
@@ -291,12 +291,14 @@ export function CertificateUploadBox({
         </button>
 
         {isUploading ? (
-          <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center p-2 z-30">
-            <AsciiSkeleton variant="dither" rows={3} width={80} height={45} />
-            <span className="text-[10px] font-mono text-eva-lime mt-1 tracking-wider uppercase">
-              TRANSMITTING MEDIA...
-            </span>
-          </div>
+          <AsciiLoader
+            variant="overlay"
+            rows={3}
+            blockWidth={80}
+            blockHeight={45}
+            label="TRANSMITTING MEDIA..."
+            compact
+          />
         ) : (
           <>
             {/* Background Preview when single image exists */}

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { AsciiSkeleton } from "ascii-reveal";
+import { AsciiLoader } from "@/components/AsciiLoader";
 
 export interface SkillUploadBoxProps {
   currentUrl?: string;
@@ -104,12 +104,15 @@ export function SkillUploadBox({
       />
 
       {isUploading ? (
-        <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center p-2 z-20">
-          <AsciiSkeleton variant="dither" rows={3} width={70} height={40} />
-          <span className="text-[10px] font-mono text-eva-lime mt-1 tracking-wider uppercase">
-            UPLOADING
-          </span>
-        </div>
+        <AsciiLoader
+          variant="overlay"
+          rows={3}
+          blockWidth={70}
+          blockHeight={40}
+          label="UPLOADING"
+          compact
+          className="z-20"
+        />
       ) : (
         <>
           {displayImage && (

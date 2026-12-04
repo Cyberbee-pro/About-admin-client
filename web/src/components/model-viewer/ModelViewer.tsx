@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import React from "react";
+import { AsciiLoader } from "@/components/AsciiLoader";
 import { ModelViewerProps } from "./types";
 
 const DynamicModelViewerCanvas = dynamic<ModelViewerProps>(
@@ -9,9 +10,13 @@ const DynamicModelViewerCanvas = dynamic<ModelViewerProps>(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-full min-h-[160px] flex items-center justify-center bg-[#404040] font-mono text-xs text-white/75 uppercase tracking-wider">
-        Initializing 3D Viewport...
-      </div>
+      <AsciiLoader
+        variant="viewport"
+        lines={2}
+        widths={["140px", "96px"]}
+        label="Initializing 3D Viewport..."
+        className="bg-[#404040]"
+      />
     ),
   }
 );

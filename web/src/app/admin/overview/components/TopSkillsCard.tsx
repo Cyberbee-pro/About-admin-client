@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AsciiReveal, AsciiSkeleton } from "ascii-reveal";
+import { AsciiReveal } from "ascii-reveal";
+import { AsciiLoader } from "@/components/AsciiLoader";
 import { Skill } from "@/lib/api/types";
 import { getSkills } from "@/lib/api/skillService";
 
@@ -88,10 +89,20 @@ export function TopSkillsCard({ initialSkills }: TopSkillsCardProps) {
             Array.from({ length: 6 }).map((_, i) => (
               <div
                 key={i}
-                className="h-11 px-3.5 bg-eva-orange/20 border border-eva-orange/30 flex items-center justify-between shadow-md overflow-hidden font-mono text-xs"
+                className="h-11 px-3.5 bg-black/35 border border-white/20 flex items-center justify-between shadow-md overflow-hidden font-mono text-xs"
               >
-                <AsciiSkeleton variant="terminal" lines={1} widths={["75px"]} animate />
-                <AsciiSkeleton variant="terminal" lines={1} widths={["24px"]} animate />
+                <AsciiLoader
+                  variant="inline"
+                  lines={1}
+                  widths={["75px"]}
+                  ariaLabel="Loading skill entry"
+                />
+                <AsciiLoader
+                  variant="inline"
+                  lines={1}
+                  widths={["24px"]}
+                  ariaLabel="Loading skill weight"
+                />
               </div>
             ))
           ) : skills.length === 0 ? (
