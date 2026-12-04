@@ -59,9 +59,23 @@ export function getRequiredEnv(name: string): string {
 /**
  * Creates a Next.js JSON 500 response conforming to the exact configuration error standard.
  */
-export function createEnvErrorResponse(variableName: string): NextResponse<ConfigurationErrorPayload> {
+export interface PublicEnvErrorPayload {
+  title: "Internal Configuration Error";
+  status: 500;
+  detail: "Server configuration error.";
+}
+
+export function createEnvErrorResponse(variableName: string): NextResponse<PublicEnvErrorPayload> {
   const error = new ConfigurationError(variableName);
-  return NextResponse.json(error.toJSON(), { status: 500 });
+  console.error("[env] Configuration error:", error.code, error.detail);
+  return NextResponse.json(
+    {
+      title: "Internal Configuration Error",
+      status: 500,
+      detail: "Server configuration error.",
+    },
+    { status: 500 }
+  );
 }
 
 /**
@@ -72,12 +86,20 @@ export function isConfigurationError(error: unknown): error is ConfigurationErro
 }
 
 /**
- * Converts a caught error to a Next.js NextResponse if it is a ConfigurationError.
- * Returns null if the error is not a ConfigurationError.
+ * Converts a caught error to a sanitized Next.js NextResponse if it is a ConfigurationError,
+ * logging exact missing env details server-side only.
  */
-export function toEnvErrorResponse(error: unknown): NextResponse<ConfigurationErrorPayload> | null {
+export function toEnvErrorResponse(error: unknown): NextResponse<PublicEnvErrorPayload> | null {
   if (isConfigurationError(error)) {
-    return NextResponse.json(error.toJSON(), { status: 500 });
+    console.error("[env] Configuration error:", error.code, error.detail);
+    return NextResponse.json(
+      {
+        title: "Internal Configuration Error",
+        status: 500,
+        detail: "Server configuration error.",
+      },
+      { status: 500 }
+    );
   }
   return null;
 }

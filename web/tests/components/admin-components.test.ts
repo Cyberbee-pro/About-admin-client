@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { AdminSidebar, performAdminLogout } from "@/components/admin/AdminSidebar";
 import { HeaderTitle } from "@/components/admin/HeaderTitle";
 import {
   CoreStatusBox,
@@ -93,6 +93,44 @@ describe("Admin Components & Overview Modules", () => {
         !html.includes("min-h-screen"),
         "Sidebar must not use min-h-screen which adjusts to content"
       );
+    });
+
+    test("renders NERV LOGOUT button and performAdminLogout clears cache, posts logout, and navigates to /login", async () => {
+      const html = renderToString(React.createElement(AdminSidebar));
+      assert.ok(html.includes('data-testid="sidebar-logout-btn"'), "Must include sidebar-logout-btn");
+      assert.ok(html.includes("LOGOUT"), "Must display LOGOUT label");
+
+      let cacheCleared = false;
+      let calledUrl = "";
+      let calledMethod = "";
+      let calledCreds = "";
+      let replacedHref = "";
+      let refreshed = false;
+
+      await performAdminLogout({
+        clearCache: () => {
+          cacheCleared = true;
+        },
+        fetchImpl: (async (input: RequestInfo | URL, init?: RequestInit) => {
+          calledUrl = String(input);
+          calledMethod = init?.method ?? "";
+          calledCreds = String(init?.credentials ?? "");
+          return new Response(JSON.stringify({ success: true }), { status: 200 });
+        }) as typeof fetch,
+        replace: (href) => {
+          replacedHref = href;
+        },
+        refresh: () => {
+          refreshed = true;
+        },
+      });
+
+      assert.strictEqual(cacheCleared, true, "Must call clearLogsCache()");
+      assert.strictEqual(calledUrl, "/api/auth/logout");
+      assert.strictEqual(calledMethod, "POST");
+      assert.strictEqual(calledCreds, "same-origin");
+      assert.strictEqual(replacedHref, "/login");
+      assert.strictEqual(refreshed, true);
     });
   });
 

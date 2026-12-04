@@ -12,7 +12,7 @@ export interface PdfViewerProps {
   onDocumentLoad?: (e: DocumentLoadEvent) => void;
 }
 
-const DEFAULT_WORKER_URL = "https://unpkg.com/pdfjs-dist@3.4.120/build/pdf.worker.min.js";
+const DEFAULT_WORKER_URL = "/workers/pdf.worker.min.js";
 
 export function PdfViewer({
   fileUrl,

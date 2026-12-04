@@ -246,6 +246,17 @@ describe("Admin Config Page & Form Mechanics", () => {
       );
       assert.strictEqual(getPdfContentUrl(""), "");
     });
+
+    test("sanitizes dangerous non-http(s) resume URLs to '#' on anchor links", () => {
+      const html = renderToString(
+        React.createElement(ConfigResumeCard, {
+          resumeUrl: "javascript:alert(1)",
+        })
+      );
+
+      assert.ok(!html.includes("javascript:alert(1)"), "Must NOT bind javascript: href on resume links");
+      assert.ok(html.includes('href="#"'), "Must fall back to '#' when resume URL is invalid");
+    });
   });
 
   describe("PdfViewer Component", () => {

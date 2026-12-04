@@ -42,11 +42,12 @@ export async function GET(request: NextRequest) {
     const envResponse = toEnvErrorResponse(error);
     if (envResponse) return envResponse;
 
+    console.error("[auth/session] Unexpected error:", error);
     return NextResponse.json(
       {
         title: "Internal Server Error",
         status: 500,
-        detail: error instanceof Error ? error.message : "Session inspection failed.",
+        detail: "Session inspection failed.",
       },
       { status: 500 }
     );

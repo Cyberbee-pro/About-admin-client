@@ -1,0 +1,52 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - complementary "Admin Navigation" [ref=e3]:
+      - generic [ref=e4]:
+        - img "ITZEUL Logo" [ref=e7]
+        - generic [ref=e8]: Dashboard
+      - navigation [ref=e9]:
+        - link "Overview" [ref=e10] [cursor=pointer]:
+          - /url: /admin/overview
+        - link "config" [ref=e13] [cursor=pointer]:
+          - /url: /admin/config
+        - link "skills and achievements" [ref=e16] [cursor=pointer]:
+          - /url: /admin/skills-achievements
+        - link "Certificates" [ref=e19] [cursor=pointer]:
+          - /url: /admin/certificates
+        - link "experiences" [ref=e22] [cursor=pointer]:
+          - /url: /admin/experiences
+        - link "projects" [ref=e25] [cursor=pointer]:
+          - /url: /admin/projects
+        - link "logs" [ref=e28] [cursor=pointer]:
+          - /url: /admin/logs
+      - img "EVA Unit-01 Motif" [ref=e32]
+    - generic [ref=e33]:
+      - banner [ref=e34]:
+        - navigation "Breadcrumb" [ref=e36]:
+          - generic [ref=e37]: Dashboard
+          - generic [ref=e39]:
+            - generic [ref=e40]: ">"
+            - generic [ref=e41]: logs
+        - generic [ref=e43]:
+          - generic [ref=e44]: ONLINE
+          - generic [ref=e46]: "|"
+          - generic [ref=e47]: "PILOT: Cyberbee-pro"
+          - generic [ref=e48]: "|"
+          - generic [ref=e49]: MAGI-01
+      - main [ref=e50]:
+        - generic [ref=e52]:
+          - generic [ref=e53]: FULL MODE
+          - generic [ref=e55]:
+            - generic [ref=e56]:
+              - generic [ref=e57]: Search
+              - searchbox "Search logs" [ref=e61]
+            - generic [ref=e62]:
+              - button "FILTER" [ref=e64] [cursor=pointer]
+              - button "SORT" [ref=e66] [cursor=pointer]
+              - button "Switch Mode to Compact" [ref=e67] [cursor=pointer]: Switch Mode
+          - status [ref=e68]:
+            - generic [ref=e69]: SYNCING MAGI SYSTEM LOGS...
+            - generic [ref=e70]: Querying persisted audit telemetry
+  - generic [ref=e75]:
+    - generic [ref=e76]: Drag to move the badge to another corner. To move it with a keyboard, open Preferences and choose Position.
+    - button "Open Next.js Dev Tools" [ref=e79]

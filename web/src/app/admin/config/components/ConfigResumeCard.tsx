@@ -5,6 +5,7 @@ import Image from "next/image";
 import { AsciiReveal } from "ascii-reveal";
 import { PdfViewer } from "@/components/PdfViewer";
 import { getConfig } from "@/lib/api/configService";
+import { isValidCredentialUrl } from "@/app/admin/projects/utils";
 
 export interface ConfigResumeCardProps {
   resumeUrl?: string;
@@ -122,12 +123,19 @@ export function ConfigResumeCard({
 
   const handleSaveUrl = () => {
     if (!canEditUrl) return;
-    if (onUpdateResumeUrl) {
-      onUpdateResumeUrl(tempUrl);
+    const trimmed = tempUrl.trim();
+    if (!isValidCredentialUrl(trimmed)) {
+      return;
     }
-    setActiveResumeUrl(tempUrl);
+    if (onUpdateResumeUrl) {
+      onUpdateResumeUrl(trimmed);
+    }
+    setActiveResumeUrl(trimmed);
     setIsEditingUrl(false);
   };
+
+  const safeResumeHref = isValidCredentialUrl(activeResumeUrl) ? activeResumeUrl.trim() : "#";
+  const hasSafeResumeHref = safeResumeHref !== "#";
 
   // Derive direct PDF bytes URL for the inline preview, keeping activeResumeUrl for the external Drive link
   const previewPdfUrl = propPdfUrl || activePdfUrl || getPdfContentUrl(activeResumeUrl);
@@ -196,13 +204,13 @@ export function ConfigResumeCard({
 
           {/* Download icon [↓] */}
           <a
-            href={activeResumeUrl || "#"}
+            href={safeResumeHref}
             target="_blank"
             rel="noopener noreferrer"
             download
             title="Download resume document"
             className={`cursor-target p-1 hover:text-eva-lime hover:scale-110 active:scale-95 transition-all text-white/90 ${
-              !activeResumeUrl || disabled ? "pointer-events-none opacity-40" : ""
+              !hasSafeResumeHref || disabled ? "pointer-events-none opacity-40" : ""
             }`}
             aria-label="Download Resume"
           >
@@ -220,12 +228,12 @@ export function ConfigResumeCard({
 
           {/* External Link icon [↗] - Keeps activeResumeUrl for external Drive viewing */}
           <a
-            href={activeResumeUrl || "#"}
+            href={safeResumeHref}
             target="_blank"
             rel="noopener noreferrer"
             title="Open resume in Google Drive / external viewer"
             className={`cursor-target p-1 hover:text-eva-lime hover:scale-110 active:scale-95 transition-all text-white/90 ${
-              !activeResumeUrl ? "pointer-events-none opacity-40" : ""
+              !hasSafeResumeHref ? "pointer-events-none opacity-40" : ""
             }`}
             aria-label="Open Resume in new tab"
           >

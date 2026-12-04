@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSessionFromHeader } from "@/lib/auth/guards";
+import { getAppOrigin } from "@/lib/auth/origin";
 import { getAdminSecret, getApiUrl, toEnvErrorResponse } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -42,14 +43,17 @@ async function handleAdminProxy(
       if (originHeader) {
         try {
           const originHost = new URL(originHeader).host.toLowerCase();
-          const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0].trim();
-          const requestHost = (
-            forwardedHost ||
-            request.headers.get("host") ||
-            new URL(request.url).host
-          ).toLowerCase();
+          const allowedHosts = new Set<string>();
+          try {
+            allowedHosts.add(new URL(getAppOrigin(request)).host.toLowerCase());
+          } catch {
+            // Ignore malformed canonical origin
+          }
+          if (request.nextUrl?.host) {
+            allowedHosts.add(request.nextUrl.host.toLowerCase());
+          }
 
-          if (originHost !== requestHost) {
+          if (!allowedHosts.has(originHost)) {
             return NextResponse.json(
               {
                 title: "Forbidden",
@@ -185,14 +189,12 @@ async function handleAdminProxy(
     const envResponse = toEnvErrorResponse(error);
     if (envResponse) return envResponse;
 
+    console.error("[admin-proxy] Upstream proxy error:", error);
     return NextResponse.json(
       {
         title: "Bad Gateway",
         status: 502,
-        detail:
-          error instanceof Error
-            ? error.message
-            : "Failed to proxy request to backend service.",
+        detail: "Failed to proxy request to backend service.",
       },
       { status: 502 }
     );

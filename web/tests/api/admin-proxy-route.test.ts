@@ -216,7 +216,7 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     assert.strictEqual(upstreamMethod, "DELETE");
   });
 
-  test("returns 500 when ADMIN_SECRET is missing", async () => {
+  test("returns sanitized 500 when ADMIN_SECRET is missing", async () => {
     delete process.env.ADMIN_SECRET;
     const sessionToken = createAdminSessionToken("Cyberbee-pro");
 
@@ -232,14 +232,16 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
 
     assert.strictEqual(res.status, 500);
     const json = await res.json();
-    assert.strictEqual(json.code, "ERR_ENV_MISSING_ADMIN_SECRET");
+    assert.strictEqual(json.title, "Internal Configuration Error");
+    assert.strictEqual(json.detail, "Server configuration error.");
+    assert.ok(!JSON.stringify(json).includes("ADMIN_SECRET"));
   });
 
-  test("returns 502 Bad Gateway when upstream fetch fails", async () => {
+  test("returns sanitized 502 Bad Gateway without leaking upstream fetch error details", async () => {
     const sessionToken = createAdminSessionToken("Cyberbee-pro");
 
     global.fetch = (async () => {
-      throw new Error("Connection refused to backend");
+      throw new Error("Connection refused to backend 10.0.0.5:5000");
     }) as typeof fetch;
 
     const req = new NextRequest("http://localhost:3000/api/admin/api/v1/config", {
@@ -255,7 +257,9 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     assert.strictEqual(res.status, 502);
     const json = await res.json();
     assert.strictEqual(json.status, 502);
-    assert.ok(json.detail.includes("Connection refused"));
+    assert.strictEqual(json.detail, "Failed to proxy request to backend service.");
+    assert.ok(!json.detail.includes("Connection refused"));
+    assert.ok(!json.detail.includes("10.0.0.5"));
   });
 
   test("rejects path segments equal to '.' or '..' with 400 Bad Request", async () => {
@@ -401,6 +405,26 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
       });
 
       assert.strictEqual(res.status, 200);
+    });
+
+    test("rejects spoofed x-forwarded-host with 403 when NEXT_PUBLIC_APP_URL is configured", async () => {
+      process.env.NEXT_PUBLIC_APP_URL = "https://admin.shibraj.dev";
+      const sessionToken = createAdminSessionToken("Cyberbee-pro");
+
+      const req = new NextRequest("http://localhost:3000/api/admin/api/v1/config", {
+        method: "PUT",
+        headers: {
+          cookie: `${COOKIE_ADMIN_SESSION}=${sessionToken}`,
+          "x-forwarded-host": "evil.attacker.com",
+          origin: "https://evil.attacker.com",
+        },
+      });
+
+      const res = await PUT(req, {
+        params: Promise.resolve({ path: ["api", "v1", "config"] }),
+      });
+
+      assert.strictEqual(res.status, 403);
     });
 
     test("allows mutating request when origin is absent and sec-fetch-site is same-origin", async () => {

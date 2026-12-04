@@ -16,6 +16,16 @@ import {
 import { timingSafeCompare } from "@/lib/auth/crypto";
 import { getAppOrigin } from "@/lib/auth/origin";
 
+function errorJsonWithClearedOAuthState(
+  title: string,
+  status: number,
+  detail: string
+): NextResponse {
+  const response = NextResponse.json({ title, status, detail }, { status });
+  clearHttpOnlyCookie(response, COOKIE_OAUTH_STATE);
+  return response;
+}
+
 export async function GET(request: NextRequest) {
   try {
     // Validate required environment variables first
@@ -30,24 +40,18 @@ export async function GET(request: NextRequest) {
 
     // CSRF check
     if (!state || !savedState || !timingSafeCompare(state, savedState)) {
-      return NextResponse.json(
-        {
-          title: "Bad Request",
-          status: 400,
-          detail: "Invalid or expired OAuth state parameter.",
-        },
-        { status: 400 }
+      return errorJsonWithClearedOAuthState(
+        "Bad Request",
+        400,
+        "Invalid or expired OAuth state parameter."
       );
     }
 
     if (!code) {
-      return NextResponse.json(
-        {
-          title: "Bad Request",
-          status: 400,
-          detail: "Missing authorization code from GitHub callback.",
-        },
-        { status: 400 }
+      return errorJsonWithClearedOAuthState(
+        "Bad Request",
+        400,
+        "Missing authorization code from GitHub callback."
       );
     }
 
@@ -66,25 +70,23 @@ export async function GET(request: NextRequest) {
     });
 
     if (!tokenResponse.ok) {
-      return NextResponse.json(
-        {
-          title: "Bad Gateway",
-          status: 502,
-          detail: "Failed to exchange authorization code with GitHub.",
-        },
-        { status: 502 }
+      return errorJsonWithClearedOAuthState(
+        "Bad Gateway",
+        502,
+        "Failed to exchange authorization code with GitHub."
       );
     }
 
     const tokenData = await tokenResponse.json();
     if (!tokenData.access_token) {
-      return NextResponse.json(
-        {
-          title: "Bad Gateway",
-          status: 502,
-          detail: tokenData.error_description || "GitHub token exchange returned no access token.",
-        },
-        { status: 502 }
+      console.error(
+        "[auth/github/callback] GitHub token exchange returned no access token:",
+        tokenData.error || "unknown_error"
+      );
+      return errorJsonWithClearedOAuthState(
+        "Bad Gateway",
+        502,
+        "GitHub token exchange returned no access token."
       );
     }
 
@@ -98,13 +100,10 @@ export async function GET(request: NextRequest) {
     });
 
     if (!userResponse.ok) {
-      return NextResponse.json(
-        {
-          title: "Bad Gateway",
-          status: 502,
-          detail: "Failed to fetch user profile from GitHub.",
-        },
-        { status: 502 }
+      return errorJsonWithClearedOAuthState(
+        "Bad Gateway",
+        502,
+        "Failed to fetch user profile from GitHub."
       );
     }
 
@@ -112,16 +111,11 @@ export async function GET(request: NextRequest) {
 
     // Strict Identity Guard: Must strictly match 'Cyberbee-pro'
     if (userData.login !== "Cyberbee-pro") {
-      const response = NextResponse.json(
-        {
-          title: "Unauthorized",
-          status: 401,
-          detail: "Access denied: Unauthorized GitHub account.",
-        },
-        { status: 401 }
+      return errorJsonWithClearedOAuthState(
+        "Unauthorized",
+        401,
+        "Access denied: Unauthorized GitHub account."
       );
-      clearHttpOnlyCookie(response, COOKIE_OAUTH_STATE);
-      return response;
     }
 
     // Issue intermediate auth_stage token and redirect to login terminal for password step
@@ -137,15 +131,16 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (error) {
     const envResponse = toEnvErrorResponse(error);
-    if (envResponse) return envResponse;
+    if (envResponse) {
+      clearHttpOnlyCookie(envResponse, COOKIE_OAUTH_STATE);
+      return envResponse;
+    }
 
-    return NextResponse.json(
-      {
-        title: "Internal Server Error",
-        status: 500,
-        detail: error instanceof Error ? error.message : "GitHub OAuth callback failed.",
-      },
-      { status: 500 }
+    console.error("[auth/github/callback] Unexpected error:", error);
+    return errorJsonWithClearedOAuthState(
+      "Internal Server Error",
+      500,
+      "GitHub OAuth callback failed."
     );
   }
 }

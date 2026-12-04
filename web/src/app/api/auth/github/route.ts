@@ -27,11 +27,12 @@ export async function GET(request?: NextRequest) {
     const envResponse = toEnvErrorResponse(error);
     if (envResponse) return envResponse;
 
+    console.error("[auth/github] Unexpected error:", error);
     return NextResponse.json(
       {
         title: "Internal Server Error",
         status: 500,
-        detail: error instanceof Error ? error.message : "Failed to initiate GitHub OAuth flow.",
+        detail: "Failed to initiate GitHub OAuth flow.",
       },
       { status: 500 }
     );
