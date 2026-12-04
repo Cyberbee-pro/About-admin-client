@@ -13,6 +13,38 @@ import {
 
 export { formatCertificateDate, isValidCredentialUrl, parseDateInput };
 
+/**
+ * Validates asset preview/link URLs: allows only `http:`, `https:`, or `blob:` protocols.
+ * Rejects `javascript:`, `data:`, `vbscript:`, protocol-relative, or malformed strings.
+ */
+export function isSafePreviewOrLinkUrl(url?: string | null): boolean {
+  if (!url || typeof url !== "string") return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.protocol === "http:" ||
+      parsed.protocol === "https:" ||
+      parsed.protocol === "blob:"
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Detects whether a staged File is an SVG (`image/svg+xml` MIME or `.svg` extension),
+ * used to prevent opening same-origin `blob:` SVG previews in a top-level `_blank` tab.
+ */
+export function isSvgFile(
+  file?: Pick<File, "type" | "name"> | null
+): boolean {
+  if (!file) return false;
+  const mime = (file.type || "").toLowerCase();
+  return mime === "image/svg+xml" || /\.svg$/i.test((file.name || "").trim());
+}
+
 export const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB (Multer backend limit)
 export const CLOUDINARY_FREE_IMAGE_RAW_MAX_BYTES = 10 * 1024 * 1024; // 10 MB (10,485,760 B Cloudinary Free cap)
 export const MAX_GALLERY_BATCH = 10;

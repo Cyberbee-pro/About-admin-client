@@ -391,6 +391,21 @@ describe("Admin Config Page & Form Mechanics", () => {
 
       assert.ok(html.includes("No pfp in db"), "Must display 'No pfp in db' via ConfigPfpCard alias");
     });
+
+    test("ConfigAvatarCard rejects unsafe non-http(s)/blob URLs in img src and disables download button", () => {
+      const html = renderToString(
+        React.createElement(ConfigAvatarCard, {
+          pfpUrl: "javascript:alert(1)",
+          onSetAsPfp: () => {},
+          onUploadNewPfp: () => {},
+        })
+      );
+
+      assert.strictEqual(html.includes('src="javascript:alert(1)"'), false, "Must reject javascript: avatar img src");
+      assert.ok(html.includes("No pfp in db"), "Must fall back to placeholder when avatar URL is unsafe");
+      assert.ok(html.includes('aria-label="Download Current Avatar"'), "Download button must still render");
+      assert.ok(html.includes("disabled"), "Download button must be disabled for unsafe URLs");
+    });
   });
 
   describe("AdminConfigPage Integration", () => {

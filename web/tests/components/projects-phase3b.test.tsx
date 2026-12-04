@@ -166,6 +166,42 @@ describe("Projects Admin Phase 3b (ProjectMediaManager & Gallery CRUD)", () => {
       );
       assert.ok(emptyHtml.includes('data-testid="gallery-carousel-empty"'));
     });
+
+    test("rejects javascript:/data: URLs in ProjectMediaManager and GalleryCarouselPreview, and blocks _blank opener on staged SVG", () => {
+      const unsafeMediaHtml = renderToString(
+        React.createElement(ProjectMediaManager, {
+          ...baseProps,
+          mode: "preview",
+          activeTab: "image",
+          imageUrl: "javascript:alert(1)",
+          videoUrl: "data:text/html,<script>alert(1)</script>",
+          gallery: [{ _id: "bad-1", url: "javascript:alert(2)", tags: [], caption: "" }],
+        })
+      );
+      assert.strictEqual(unsafeMediaHtml.includes("javascript:alert(1)"), false);
+      assert.strictEqual(unsafeMediaHtml.includes("Open cover image in new tab"), false);
+
+      const unsafeGalleryHtml = renderToString(
+        React.createElement(GalleryCarouselPreview, {
+          gallery: [{ _id: "bad-1", url: "data:text/html,evil", tags: [], caption: "" }],
+          onSwitchToUpload: () => {},
+        })
+      );
+      assert.strictEqual(unsafeGalleryHtml.includes("data:text/html,evil"), false);
+      assert.ok(unsafeGalleryHtml.includes("Invalid gallery asset URL"));
+
+      const svgFile = new File(["<svg></svg>"], "icon.svg", { type: "image/svg+xml" });
+      const svgMediaHtml = renderToString(
+        React.createElement(ProjectMediaManager, {
+          ...baseProps,
+          mode: "preview",
+          activeTab: "image",
+          stagedImage: svgFile,
+        })
+      );
+      assert.strictEqual(svgMediaHtml.includes("Open cover image in new tab"), false);
+      assert.strictEqual(svgMediaHtml.includes('target="_blank"'), false);
+    });
   });
 
   describe("ProjectMediaManager Upload > Gallery Manager", () => {

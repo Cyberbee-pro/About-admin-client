@@ -98,16 +98,22 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     let upstreamUrl = "";
     const upstreamHeaders: Record<string, string> = {};
     let upstreamBody: string = "";
+    let upstreamDuplex: string | undefined = undefined;
+    let isStream = false;
 
-    global.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    global.fetch = (async (input: RequestInfo | URL, init?: RequestInit & { duplex?: string }) => {
       upstreamUrl = String(input);
+      upstreamDuplex = init?.duplex;
       const h = init?.headers;
       if (h instanceof Headers) {
         h.forEach((v, k) => {
           upstreamHeaders[k] = v;
         });
       }
-      if (init?.body instanceof ArrayBuffer) {
+      if (init?.body instanceof ReadableStream) {
+        isStream = true;
+        upstreamBody = await new Response(init.body).text();
+      } else if (init?.body instanceof ArrayBuffer) {
         upstreamBody = Buffer.from(init.body).toString("utf-8");
       }
       return new Response(JSON.stringify({ success: true, message: "Updated" }), {
@@ -131,6 +137,8 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     });
 
     assert.strictEqual(res.status, 200);
+    assert.strictEqual(isStream, true, "Request body must be forwarded as ReadableStream");
+    assert.strictEqual(upstreamDuplex, "half");
     assert.strictEqual(upstreamUrl, "https://backend.example.com/api/v1/config");
     assert.strictEqual(
       upstreamHeaders["authorization"],
@@ -146,7 +154,7 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     const upstreamHeaders: Record<string, string> = {};
     let upstreamBodyLength = 0;
 
-    global.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    global.fetch = (async (input: RequestInfo | URL, init?: RequestInit & { duplex?: string }) => {
       upstreamUrl = String(input);
       const h = init?.headers;
       if (h instanceof Headers) {
@@ -154,7 +162,10 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
           upstreamHeaders[k] = v;
         });
       }
-      if (init?.body instanceof ArrayBuffer) {
+      if (init?.body instanceof ReadableStream) {
+        const buf = await new Response(init.body).arrayBuffer();
+        upstreamBodyLength = buf.byteLength;
+      } else if (init?.body instanceof ArrayBuffer) {
         upstreamBodyLength = init.body.byteLength;
       }
       return new Response(JSON.stringify({ success: true, data: { resumeUrl: "https://pdf.example.com" } }), {
@@ -357,6 +368,43 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     });
 
     assert.strictEqual(res.status, 304);
+  });
+
+  test("streams GET response body cleanly and strips disallowed upstream response headers", async () => {
+    const sessionToken = createAdminSessionToken("Cyberbee-pro");
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('{"success":true,'));
+        controller.enqueue(encoder.encode('"streamed":true}'));
+        controller.close();
+      },
+    });
+
+    global.fetch = (async () => {
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Set-Cookie": "upstream_secret=leak",
+          "X-Internal-Backend": "secret-node",
+        },
+      });
+    }) as typeof fetch;
+
+    const req = new NextRequest("http://localhost:3000/api/admin/api/v1/admin/logs", {
+      headers: { cookie: `${COOKIE_ADMIN_SESSION}=${sessionToken}` },
+    });
+    const res = await GET(req, {
+      params: Promise.resolve({ path: ["api", "v1", "admin", "logs"] }),
+    });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get("content-type"), "application/json");
+    assert.strictEqual(res.headers.get("set-cookie"), null);
+    assert.strictEqual(res.headers.get("x-internal-backend"), null);
+    const json = await res.json();
+    assert.deepStrictEqual(json, { success: true, streamed: true });
   });
 
   describe("Origin and CSRF Validation for Mutations", () => {

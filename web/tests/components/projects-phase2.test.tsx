@@ -224,6 +224,37 @@ describe("Projects Admin Phase 2 UI & Integration", () => {
       assert.ok(html.includes("HUD telemetry"));
     });
 
+    test("disables _blank opener for staged image/svg+xml files in ProjectMediaDropzone", () => {
+      const svgFile = new File(["<svg onload=alert(1)></svg>"], "badge.svg", {
+        type: "image/svg+xml",
+      });
+      const html = renderToString(
+        React.createElement(ProjectMediaDropzone, {
+          activeTab: "image",
+          onTabChange: () => {},
+          imageFile: svgFile,
+          videoFile: null,
+          threeDFile: null,
+          galleryFiles: [],
+          threeDConfig: { initialRotation: [0, 0, 0], enableExplodedView: false },
+          onImageSelect: () => {},
+          onVideoSelect: () => {},
+          onThreeDSelect: () => {},
+          onThreeDConfigChange: () => {},
+          onGalleryAdd: () => {},
+          onGalleryRemove: () => {},
+          onGalleryMetaChange: () => {},
+        })
+      );
+
+      assert.ok(html.includes("badge.svg"), "SVG filename/preview remains visible");
+      assert.strictEqual(
+        html.includes("Open staged asset preview in new tab"),
+        false,
+        "Must not render target=_blank blob opener for SVG files"
+      );
+    });
+
     test("validateProjectForm blocks missing cover image and missing host people", () => {
       const noImage = validateProjectForm({
         title: "Test Project",

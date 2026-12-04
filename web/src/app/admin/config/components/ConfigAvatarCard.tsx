@@ -4,6 +4,7 @@ import React, { useRef, useState } from "react";
 import Image from "next/image";
 import { AsciiReveal, AsciiSkeleton } from "ascii-reveal";
 import { PfpItem } from "@/lib/api/types";
+import { isSafePreviewOrLinkUrl } from "@/app/admin/projects/utils";
 
 export interface ConfigAvatarCardProps {
   currentPfpUrl?: string;
@@ -66,7 +67,7 @@ export function ConfigAvatarCard({
   const currentItem = displayList[selectedIndex] || displayList[0];
   const hasDisplayUrl = Boolean(
     currentItem?.url &&
-      currentItem.url.trim() !== "" &&
+      isSafePreviewOrLinkUrl(currentItem.url) &&
       currentItem.url !== "/eva dash/eva no back.png" &&
       !brokenUrls[currentItem.url]
   );
@@ -108,7 +109,7 @@ export function ConfigAvatarCard({
   };
 
   const handleDownload = () => {
-    if (!currentItem?.url) return;
+    if (!currentItem?.url || !isSafePreviewOrLinkUrl(currentItem.url)) return;
     window.open(currentItem.url, "_blank", "noopener,noreferrer");
   };
 
@@ -239,7 +240,7 @@ export function ConfigAvatarCard({
         <button
           type="button"
           onClick={handleDownload}
-          disabled={disabled || !currentItem?.url}
+          disabled={disabled || !isSafePreviewOrLinkUrl(currentItem?.url)}
           className="cursor-target p-1 hover:text-eva-lime active:scale-95 transition-all"
           title="Download / View full avatar"
           aria-label="Download Current Avatar"

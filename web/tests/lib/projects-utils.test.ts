@@ -14,6 +14,8 @@ import {
   validateProjectForm,
   extractUniqueCategories,
   hasProject3DModel,
+  isSafePreviewOrLinkUrl,
+  isSvgFile,
   buildThreeDModelUpdatePayload,
   parseDateInput,
   MAX_FILE_SIZE_BYTES,
@@ -182,5 +184,24 @@ describe("Projects Admin Utilities (UTC Dates, Slug, Validation)", () => {
         enableExplodedView: true,
       }
     );
+  });
+
+  test("isSafePreviewOrLinkUrl allows only http, https, and blob schemes", () => {
+    assert.strictEqual(isSafePreviewOrLinkUrl("https://res.cloudinary.com/demo/img.png"), true);
+    assert.strictEqual(isSafePreviewOrLinkUrl("http://localhost:3000/img.png"), true);
+    assert.strictEqual(isSafePreviewOrLinkUrl("blob:http://localhost:3000/abc-123"), true);
+    assert.strictEqual(isSafePreviewOrLinkUrl("javascript:alert(1)"), false);
+    assert.strictEqual(isSafePreviewOrLinkUrl("data:image/svg+xml,<svg/>"), false);
+    assert.strictEqual(isSafePreviewOrLinkUrl("vbscript:msgbox"), false);
+    assert.strictEqual(isSafePreviewOrLinkUrl("//evil.com/x.png"), false);
+    assert.strictEqual(isSafePreviewOrLinkUrl(""), false);
+    assert.strictEqual(isSafePreviewOrLinkUrl(null), false);
+  });
+
+  test("isSvgFile detects image/svg+xml MIME type and .svg filenames", () => {
+    assert.strictEqual(isSvgFile(new File(["<svg/>"], "logo.svg", { type: "image/svg+xml" })), true);
+    assert.strictEqual(isSvgFile({ type: "", name: "vector.SVG" }), true);
+    assert.strictEqual(isSvgFile(new File(["png"], "photo.png", { type: "image/png" })), false);
+    assert.strictEqual(isSvgFile(null), false);
   });
 });
