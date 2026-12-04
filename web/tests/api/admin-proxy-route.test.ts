@@ -98,16 +98,22 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     let upstreamUrl = "";
     const upstreamHeaders: Record<string, string> = {};
     let upstreamBody: string = "";
+    let upstreamDuplex: string | undefined = undefined;
+    let isStream = false;
 
-    global.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    global.fetch = (async (input: RequestInfo | URL, init?: RequestInit & { duplex?: string }) => {
       upstreamUrl = String(input);
+      upstreamDuplex = init?.duplex;
       const h = init?.headers;
       if (h instanceof Headers) {
         h.forEach((v, k) => {
           upstreamHeaders[k] = v;
         });
       }
-      if (init?.body instanceof ArrayBuffer) {
+      if (init?.body instanceof ReadableStream) {
+        isStream = true;
+        upstreamBody = await new Response(init.body).text();
+      } else if (init?.body instanceof ArrayBuffer) {
         upstreamBody = Buffer.from(init.body).toString("utf-8");
       }
       return new Response(JSON.stringify({ success: true, message: "Updated" }), {
@@ -131,6 +137,8 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     });
 
     assert.strictEqual(res.status, 200);
+    assert.strictEqual(isStream, true, "Request body must be forwarded as ReadableStream");
+    assert.strictEqual(upstreamDuplex, "half");
     assert.strictEqual(upstreamUrl, "https://backend.example.com/api/v1/config");
     assert.strictEqual(
       upstreamHeaders["authorization"],
@@ -146,7 +154,7 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     const upstreamHeaders: Record<string, string> = {};
     let upstreamBodyLength = 0;
 
-    global.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    global.fetch = (async (input: RequestInfo | URL, init?: RequestInit & { duplex?: string }) => {
       upstreamUrl = String(input);
       const h = init?.headers;
       if (h instanceof Headers) {
@@ -154,7 +162,10 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
           upstreamHeaders[k] = v;
         });
       }
-      if (init?.body instanceof ArrayBuffer) {
+      if (init?.body instanceof ReadableStream) {
+        const buf = await new Response(init.body).arrayBuffer();
+        upstreamBodyLength = buf.byteLength;
+      } else if (init?.body instanceof ArrayBuffer) {
         upstreamBodyLength = init.body.byteLength;
       }
       return new Response(JSON.stringify({ success: true, data: { resumeUrl: "https://pdf.example.com" } }), {
@@ -216,7 +227,7 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     assert.strictEqual(upstreamMethod, "DELETE");
   });
 
-  test("returns 500 when ADMIN_SECRET is missing", async () => {
+  test("returns sanitized 500 when ADMIN_SECRET is missing", async () => {
     delete process.env.ADMIN_SECRET;
     const sessionToken = createAdminSessionToken("Cyberbee-pro");
 
@@ -232,14 +243,16 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
 
     assert.strictEqual(res.status, 500);
     const json = await res.json();
-    assert.strictEqual(json.code, "ERR_ENV_MISSING_ADMIN_SECRET");
+    assert.strictEqual(json.title, "Internal Configuration Error");
+    assert.strictEqual(json.detail, "Server configuration error.");
+    assert.ok(!JSON.stringify(json).includes("ADMIN_SECRET"));
   });
 
-  test("returns 502 Bad Gateway when upstream fetch fails", async () => {
+  test("returns sanitized 502 Bad Gateway without leaking upstream fetch error details", async () => {
     const sessionToken = createAdminSessionToken("Cyberbee-pro");
 
     global.fetch = (async () => {
-      throw new Error("Connection refused to backend");
+      throw new Error("Connection refused to backend 10.0.0.5:5000");
     }) as typeof fetch;
 
     const req = new NextRequest("http://localhost:3000/api/admin/api/v1/config", {
@@ -255,7 +268,9 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     assert.strictEqual(res.status, 502);
     const json = await res.json();
     assert.strictEqual(json.status, 502);
-    assert.ok(json.detail.includes("Connection refused"));
+    assert.strictEqual(json.detail, "Failed to proxy request to backend service.");
+    assert.ok(!json.detail.includes("Connection refused"));
+    assert.ok(!json.detail.includes("10.0.0.5"));
   });
 
   test("rejects path segments equal to '.' or '..' with 400 Bad Request", async () => {
@@ -355,6 +370,43 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     assert.strictEqual(res.status, 304);
   });
 
+  test("streams GET response body cleanly and strips disallowed upstream response headers", async () => {
+    const sessionToken = createAdminSessionToken("Cyberbee-pro");
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('{"success":true,'));
+        controller.enqueue(encoder.encode('"streamed":true}'));
+        controller.close();
+      },
+    });
+
+    global.fetch = (async () => {
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json",
+          "Set-Cookie": "upstream_secret=leak",
+          "X-Internal-Backend": "secret-node",
+        },
+      });
+    }) as typeof fetch;
+
+    const req = new NextRequest("http://localhost:3000/api/admin/api/v1/admin/logs", {
+      headers: { cookie: `${COOKIE_ADMIN_SESSION}=${sessionToken}` },
+    });
+    const res = await GET(req, {
+      params: Promise.resolve({ path: ["api", "v1", "admin", "logs"] }),
+    });
+
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get("content-type"), "application/json");
+    assert.strictEqual(res.headers.get("set-cookie"), null);
+    assert.strictEqual(res.headers.get("x-internal-backend"), null);
+    const json = await res.json();
+    assert.deepStrictEqual(json, { success: true, streamed: true });
+  });
+
   describe("Origin and CSRF Validation for Mutations", () => {
     test("rejects mutating POST/PUT/DELETE request with mismatched origin with 403", async () => {
       const sessionToken = createAdminSessionToken("Cyberbee-pro");
@@ -401,6 +453,26 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
       });
 
       assert.strictEqual(res.status, 200);
+    });
+
+    test("rejects spoofed x-forwarded-host with 403 when NEXT_PUBLIC_APP_URL is configured", async () => {
+      process.env.NEXT_PUBLIC_APP_URL = "https://admin.shibraj.dev";
+      const sessionToken = createAdminSessionToken("Cyberbee-pro");
+
+      const req = new NextRequest("http://localhost:3000/api/admin/api/v1/config", {
+        method: "PUT",
+        headers: {
+          cookie: `${COOKIE_ADMIN_SESSION}=${sessionToken}`,
+          "x-forwarded-host": "evil.attacker.com",
+          origin: "https://evil.attacker.com",
+        },
+      });
+
+      const res = await PUT(req, {
+        params: Promise.resolve({ path: ["api", "v1", "config"] }),
+      });
+
+      assert.strictEqual(res.status, 403);
     });
 
     test("allows mutating request when origin is absent and sec-fetch-site is same-origin", async () => {

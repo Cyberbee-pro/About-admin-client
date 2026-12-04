@@ -53,6 +53,14 @@ describe("Session Management & Signed Tokens", () => {
     assert.strictEqual(decoded, null);
   });
 
+  test("verifySignedToken rejects token when exp is 0", () => {
+    const zeroExpPayload = { role: "admin", username: "Cyberbee-pro", exp: 0 };
+    const token = createSignedToken(zeroExpPayload, secret);
+
+    const decoded = verifySignedToken(token, secret);
+    assert.strictEqual(decoded, null);
+  });
+
   test("createAuthStageToken and verifyAuthStageToken work for Cyberbee-pro", () => {
     const token = createAuthStageToken("Cyberbee-pro");
     const payload = verifyAuthStageToken(token);
@@ -80,5 +88,10 @@ describe("Session Management & Signed Tokens", () => {
 
     const missing = parseCookieValue(header, "nonexistent");
     assert.strictEqual(missing, null);
+  });
+
+  test("parseCookieValue fails closed to null on malformed percent-encoded cookie values", () => {
+    assert.strictEqual(parseCookieValue("admin_session=%", COOKIE_ADMIN_SESSION), null);
+    assert.strictEqual(parseCookieValue("admin_session=%E0%A4%A", COOKIE_ADMIN_SESSION), null);
   });
 });

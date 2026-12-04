@@ -246,6 +246,17 @@ describe("Admin Config Page & Form Mechanics", () => {
       );
       assert.strictEqual(getPdfContentUrl(""), "");
     });
+
+    test("sanitizes dangerous non-http(s) resume URLs to '#' on anchor links", () => {
+      const html = renderToString(
+        React.createElement(ConfigResumeCard, {
+          resumeUrl: "javascript:alert(1)",
+        })
+      );
+
+      assert.ok(!html.includes("javascript:alert(1)"), "Must NOT bind javascript: href on resume links");
+      assert.ok(html.includes('href="#"'), "Must fall back to '#' when resume URL is invalid");
+    });
   });
 
   describe("PdfViewer Component", () => {
@@ -379,6 +390,21 @@ describe("Admin Config Page & Form Mechanics", () => {
       );
 
       assert.ok(html.includes("No pfp in db"), "Must display 'No pfp in db' via ConfigPfpCard alias");
+    });
+
+    test("ConfigAvatarCard rejects unsafe non-http(s)/blob URLs in img src and disables download button", () => {
+      const html = renderToString(
+        React.createElement(ConfigAvatarCard, {
+          pfpUrl: "javascript:alert(1)",
+          onSetAsPfp: () => {},
+          onUploadNewPfp: () => {},
+        })
+      );
+
+      assert.strictEqual(html.includes('src="javascript:alert(1)"'), false, "Must reject javascript: avatar img src");
+      assert.ok(html.includes("No pfp in db"), "Must fall back to placeholder when avatar URL is unsafe");
+      assert.ok(html.includes('aria-label="Download Current Avatar"'), "Download button must still render");
+      assert.ok(html.includes("disabled"), "Download button must be disabled for unsafe URLs");
     });
   });
 

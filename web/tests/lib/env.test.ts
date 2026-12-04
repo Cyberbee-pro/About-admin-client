@@ -66,25 +66,30 @@ describe("Strict Environment Validation", () => {
     assert.strictEqual(value, "https://api.example.com");
   });
 
-  test("createEnvErrorResponse creates 500 JSON response matching strict standard", async () => {
+  test("createEnvErrorResponse creates sanitized 500 JSON response without leaking variable names", async () => {
     const res = createEnvErrorResponse("NEXT_PUBLIC_API_URL");
     assert.strictEqual(res.status, 500);
     const json = await res.json();
     assert.deepStrictEqual(json, {
       title: "Internal Configuration Error",
       status: 500,
-      detail: "The required environment variable 'NEXT_PUBLIC_API_URL' is missing or not set.",
-      code: "ERR_ENV_MISSING_NEXT_PUBLIC_API_URL",
+      detail: "Server configuration error.",
     });
+    assert.ok(!JSON.stringify(json).includes("NEXT_PUBLIC_API_URL"));
   });
 
-  test("toEnvErrorResponse converts ConfigurationError to 500 response", async () => {
+  test("toEnvErrorResponse converts ConfigurationError to sanitized 500 response", async () => {
     const err = new ConfigurationError("ADMIN_SECRET");
     const res = toEnvErrorResponse(err);
     assert.ok(res);
     assert.strictEqual(res.status, 500);
     const json = await res.json();
-    assert.strictEqual(json.code, "ERR_ENV_MISSING_ADMIN_SECRET");
+    assert.deepStrictEqual(json, {
+      title: "Internal Configuration Error",
+      status: 500,
+      detail: "Server configuration error.",
+    });
+    assert.ok(!JSON.stringify(json).includes("ADMIN_SECRET"));
   });
 
   test("toEnvErrorResponse returns null for non-ConfigurationError", () => {

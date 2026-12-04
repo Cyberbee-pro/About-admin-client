@@ -63,7 +63,7 @@ export function verifySignedToken<T extends { exp?: number }>(
     const jsonStr = Buffer.from(data, "base64url").toString("utf8");
     const payload = JSON.parse(jsonStr) as T;
 
-    if (payload.exp && typeof payload.exp === "number") {
+    if (typeof payload.exp === "number") {
       const now = Math.floor(Date.now() / 1000);
       if (now > payload.exp) {
         return null; // Expired
@@ -128,7 +128,12 @@ export function verifyAdminSessionToken(token: string | null | undefined): Admin
 export function parseCookieValue(cookieHeader: string | null | undefined, name: string): string | null {
   if (!cookieHeader) return null;
   const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
-  return match && match[1] ? decodeURIComponent(match[1]) : null;
+  if (!match || !match[1]) return null;
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return null;
+  }
 }
 
 /**

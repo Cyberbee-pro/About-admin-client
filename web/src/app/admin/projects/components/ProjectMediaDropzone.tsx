@@ -6,6 +6,8 @@ import {
   collectCloudinarySizeWarnings,
   createSafeObjectUrl,
   formatFileSize,
+  isSafePreviewOrLinkUrl,
+  isSvgFile,
   MAX_GALLERY_BATCH,
   MAX_GALLERY_CAPTION_LENGTH,
   MAX_GALLERY_TAGS,
@@ -219,13 +221,22 @@ export function ProjectMediaDropzone({
       }),
     [imageFile, threeDFile, galleryFiles]
   );
-  const expandUrl =
+  const lastStagedGallery =
+    galleryFiles.length > 0 ? galleryFiles[galleryFiles.length - 1] : null;
+  const isStagedSvgActive =
+    (activeTab === "image" && isSvgFile(imageFile)) ||
+    (activeTab === "gallery" && isSvgFile(lastStagedGallery?.file));
+  const rawExpandUrl =
     activeTab === "image"
       ? imagePreviewUrl
       : activeTab === "video"
       ? videoPreviewUrl
-      : activeTab === "gallery" && galleryFiles.length > 0
-      ? galleryFiles[galleryFiles.length - 1].previewUrl
+      : activeTab === "gallery" && lastStagedGallery
+      ? lastStagedGallery.previewUrl
+      : null;
+  const expandUrl =
+    !isStagedSvgActive && isSafePreviewOrLinkUrl(rawExpandUrl)
+      ? rawExpandUrl
       : null;
 
   return (

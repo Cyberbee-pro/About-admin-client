@@ -13,12 +13,14 @@ import {
   createAuthStageToken,
   createAdminSessionToken,
 } from "@/lib/auth/session";
+import { clearAllPasswordRateLimits } from "@/lib/auth/rateLimit";
 
 describe("Authentication Routes & Security Guards", () => {
   const originalEnv = { ...process.env };
   const originalFetch = global.fetch;
 
   beforeEach(() => {
+    clearAllPasswordRateLimits();
     process.env = {
       ...originalEnv,
       NEXT_PUBLIC_API_URL: "https://api.about.example.com",
@@ -31,20 +33,22 @@ describe("Authentication Routes & Security Guards", () => {
   });
 
   afterEach(() => {
+    clearAllPasswordRateLimits();
     process.env = { ...originalEnv };
     global.fetch = originalFetch;
   });
 
   describe("GET /api/auth/github", () => {
-    test("returns 500 configuration error if GITHUB_CLIENT_ID is missing", async () => {
+    test("returns sanitized 500 configuration error if GITHUB_CLIENT_ID is missing", async () => {
       delete process.env.GITHUB_CLIENT_ID;
 
       const res = await getGithubAuth();
 
       assert.strictEqual(res.status, 500);
       const json = await res.json();
-      assert.strictEqual(json.code, "ERR_ENV_MISSING_GITHUB_CLIENT_ID");
       assert.strictEqual(json.title, "Internal Configuration Error");
+      assert.strictEqual(json.detail, "Server configuration error.");
+      assert.ok(!JSON.stringify(json).includes("GITHUB_CLIENT_ID"));
     });
 
     test("redirects to GitHub with client_id, scope, and sets oauth_state cookie", async () => {
@@ -90,7 +94,7 @@ describe("Authentication Routes & Security Guards", () => {
   });
 
   describe("GET /api/auth/github/callback", () => {
-    test("rejects invalid or missing OAuth state with 400", async () => {
+    test("rejects invalid or missing OAuth state with 400 and clears OAuth state cookie", async () => {
       const req = new NextRequest("http://localhost:3000/api/auth/github/callback?code=abc&state=wrong-state", {
         headers: {
           cookie: `${COOKIE_OAUTH_STATE}=expected-state`,
@@ -101,6 +105,8 @@ describe("Authentication Routes & Security Guards", () => {
       assert.strictEqual(res.status, 400);
       const json = await res.json();
       assert.strictEqual(json.detail, "Invalid or expired OAuth state parameter.");
+      const setCookie = res.headers.get("set-cookie");
+      assert.ok(setCookie && setCookie.includes(`${COOKIE_OAUTH_STATE}=`), "Must clear OAuth state cookie on 400");
     });
 
     test("Strict Identity Guard: rejects users other than 'Cyberbee-pro' with 401", async () => {
@@ -262,6 +268,50 @@ describe("Authentication Routes & Security Guards", () => {
       const setCookie = res.headers.get("set-cookie");
       assert.ok(setCookie);
       assert.ok(setCookie.includes(COOKIE_ADMIN_SESSION));
+    });
+
+    test("rate limits after max failed password attempts, clears auth_stage, and returns 429 with Retry-After", async () => {
+      const stageToken = createAuthStageToken("Cyberbee-pro");
+
+      for (let i = 1; i <= 5; i += 1) {
+        const req = new NextRequest("http://localhost:3000/api/auth/password", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-real-ip": "203.0.113.50",
+            cookie: `${COOKIE_AUTH_STAGE}=${stageToken}`,
+          },
+          body: JSON.stringify({ password: `wrong-attempt-${i}` }),
+        });
+
+        const res = await postPassword(req);
+        assert.strictEqual(res.status, 401);
+        if (i === 5) {
+          const setCookie = res.headers.get("set-cookie");
+          assert.ok(
+            setCookie && setCookie.includes(`${COOKIE_AUTH_STAGE}=`),
+            "Must clear COOKIE_AUTH_STAGE on 5th failed attempt"
+          );
+        }
+      }
+
+      // 6th attempt even from a spoofed IP with the captured stage token must return 429
+      const blockedReq = new NextRequest("http://localhost:3000/api/auth/password", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-real-ip": "203.0.113.99",
+          cookie: `${COOKIE_AUTH_STAGE}=${stageToken}`,
+        },
+        body: JSON.stringify({ password: "CorrectSuperAdminPassword42!" }),
+      });
+
+      const blockedRes = await postPassword(blockedReq);
+      assert.strictEqual(blockedRes.status, 429);
+      const retryAfter = Number(blockedRes.headers.get("retry-after"));
+      assert.ok(Number.isFinite(retryAfter) && retryAfter > 0);
+      const blockedSetCookie = blockedRes.headers.get("set-cookie");
+      assert.ok(blockedSetCookie && blockedSetCookie.includes(`${COOKIE_AUTH_STAGE}=`));
     });
   });
 

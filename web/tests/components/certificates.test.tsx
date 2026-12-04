@@ -117,6 +117,29 @@ describe("Certificates Admin Module & Components", () => {
       assert.ok(html.includes("sample.png"), "Shows current image preview when available");
     });
 
+    test("CertificateUploadBox blocks javascript:/data: currentUrl and disables external opener on staged SVG", () => {
+      const unsafeHtml = renderToString(
+        React.createElement(CertificateUploadBox, {
+          variant: "purple",
+          currentUrl: "javascript:alert(1)",
+          onFileSelect: () => {},
+        })
+      );
+      assert.strictEqual(unsafeHtml.includes("javascript:alert(1)"), false);
+      assert.ok(unsafeHtml.includes('aria-label="No media file to view"'));
+
+      const svgFile = new File(["<svg></svg>"], "cert.svg", { type: "image/svg+xml" });
+      const svgHtml = renderToString(
+        React.createElement(CertificateUploadBox, {
+          variant: "purple",
+          selectedFile: svgFile,
+          onFileSelect: () => {},
+        })
+      );
+      assert.ok(svgHtml.includes('alt="Media preview"'), "Inline img preview stays intact");
+      assert.ok(svgHtml.includes('aria-label="Opening staged SVG in new tab disabled"'));
+    });
+
     test("onKeyDown returns early when event target !== currentTarget to prevent child bubbles triggering picker", () => {
       let clickTriggered = false;
       const fakeInput = {

@@ -8,6 +8,8 @@ import {
   deriveFilenameFromUrl,
   downloadAssetAsBlob,
   formatFileSize,
+  isSafePreviewOrLinkUrl,
+  isSvgFile,
   MAX_GALLERY_BATCH,
   MAX_GALLERY_CAPTION_LENGTH,
   MAX_GALLERY_TAGS,
@@ -234,15 +236,27 @@ export function ProjectMediaManager({
     setGalleryTagDrafts((prev) => ({ ...prev, [id]: "" }));
   };
 
-  const displayImageUrl = stagedImagePreview || imageUrl || null;
-  const displayVideoUrl = stagedVideoPreview || videoUrl || null;
+  const rawImageUrl = stagedImagePreview || imageUrl || null;
+  const displayImageUrl = isSafePreviewOrLinkUrl(rawImageUrl) ? rawImageUrl : null;
+  const isStagedSvgCover = Boolean(stagedImagePreview && isSvgFile(stagedImage));
+  const canOpenCoverInNewTab = Boolean(displayImageUrl && !isStagedSvgCover);
+
+  const rawVideoUrl = stagedVideoPreview || videoUrl || null;
+  const displayVideoUrl = isSafePreviewOrLinkUrl(rawVideoUrl) ? rawVideoUrl : null;
+
+  const firstSafeGalleryUrl =
+    gallery.length > 0 && isSafePreviewOrLinkUrl(gallery[0].url)
+      ? gallery[0].url
+      : null;
   const openTargetUrl =
     activeTab === "image"
-      ? displayImageUrl
+      ? canOpenCoverInNewTab
+        ? displayImageUrl
+        : null
       : activeTab === "video"
       ? displayVideoUrl
-      : activeTab === "gallery" && gallery.length > 0
-      ? gallery[0].url
+      : activeTab === "gallery"
+      ? firstSafeGalleryUrl
       : null;
 
   const isTealSurface = mode === "preview" && activeTab === "video";
@@ -412,7 +426,7 @@ export function ProjectMediaManager({
                     {stagedImage?.name || deriveFilenameFromUrl(imageUrl, "none")}
                   </span>
                   <div className="flex items-center gap-1 shrink-0">
-                    {displayImageUrl && (
+                    {canOpenCoverInNewTab && displayImageUrl && (
                       <a
                         href={displayImageUrl}
                         target="_blank"
@@ -435,8 +449,8 @@ export function ProjectMediaManager({
                       <a
                         href={displayImageUrl}
                         download={stagedImage?.name || deriveFilenameFromUrl(imageUrl, "cover")}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        target={isStagedSvgCover ? undefined : "_blank"}
+                        rel={isStagedSvgCover ? undefined : "noopener noreferrer"}
                         aria-label="Download cover image"
                         className={footerActionBtnClass}
                       >

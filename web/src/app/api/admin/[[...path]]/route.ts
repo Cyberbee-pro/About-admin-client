@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminSessionFromHeader } from "@/lib/auth/guards";
+import { getAppOrigin } from "@/lib/auth/origin";
 import { getAdminSecret, getApiUrl, toEnvErrorResponse } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
@@ -42,14 +43,17 @@ async function handleAdminProxy(
       if (originHeader) {
         try {
           const originHost = new URL(originHeader).host.toLowerCase();
-          const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0].trim();
-          const requestHost = (
-            forwardedHost ||
-            request.headers.get("host") ||
-            new URL(request.url).host
-          ).toLowerCase();
+          const allowedHosts = new Set<string>();
+          try {
+            allowedHosts.add(new URL(getAppOrigin(request)).host.toLowerCase());
+          } catch {
+            // Ignore malformed canonical origin
+          }
+          if (request.nextUrl?.host) {
+            allowedHosts.add(request.nextUrl.host.toLowerCase());
+          }
 
-          if (originHost !== requestHost) {
+          if (!allowedHosts.has(originHost)) {
             return NextResponse.json(
               {
                 title: "Forbidden",
@@ -144,28 +148,32 @@ async function handleAdminProxy(
       headers.set("Content-Type", contentType);
     }
 
-    // 5. Read and forward request body for non-GET/HEAD methods
-    let body: BodyInit | undefined = undefined;
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      const arrayBuffer = await request.arrayBuffer();
-      if (arrayBuffer.byteLength > 0) {
-        body = arrayBuffer;
-      }
+    const contentLength = request.headers.get("content-length");
+    if (contentLength) {
+      headers.set("Content-Length", contentLength);
     }
+
+    // 5. Stream request body directly for non-GET/HEAD methods without full buffering
+    const hasBodyMethod = request.method !== "GET" && request.method !== "HEAD";
+    const requestBody = hasBodyMethod && request.body ? request.body : undefined;
 
     const isMultipart = Boolean(
       contentType && contentType.toLowerCase().includes("multipart/form-data")
     );
     const timeoutSignal = AbortSignal.timeout(isMultipart ? 180000 : 15000);
 
-    const response = await fetch(targetUrl, {
+    const fetchInit: RequestInit & { duplex?: "half" } = {
       method: request.method,
       headers,
-      body,
+      body: requestBody,
       signal: timeoutSignal,
-    });
+    };
+    if (requestBody) {
+      fetchInit.duplex = "half";
+    }
 
-    const resBuffer = await response.arrayBuffer();
+    const response = await fetch(targetUrl, fetchInit);
+
     const resHeaders = new Headers();
     const resContentType = response.headers.get("content-type");
     if (resContentType) {
@@ -177,7 +185,7 @@ async function handleAdminProxy(
       response.status === 205 ||
       response.status === 304;
 
-    return new NextResponse(isNoContent ? null : resBuffer, {
+    return new NextResponse(isNoContent ? null : response.body, {
       status: response.status,
       headers: resHeaders,
     });
@@ -185,14 +193,12 @@ async function handleAdminProxy(
     const envResponse = toEnvErrorResponse(error);
     if (envResponse) return envResponse;
 
+    console.error("[admin-proxy] Upstream proxy error:", error);
     return NextResponse.json(
       {
         title: "Bad Gateway",
         status: 502,
-        detail:
-          error instanceof Error
-            ? error.message
-            : "Failed to proxy request to backend service.",
+        detail: "Failed to proxy request to backend service.",
       },
       { status: 502 }
     );

@@ -1,9 +1,12 @@
 "use client";
 
+import { useContext, useState } from "react";
 import LiquidButton from "@/components/LiquidButton";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { AsciiReveal } from "ascii-reveal";
+import { clearLogsCache } from "@/app/admin/logs/logsService";
 
 interface NavItem {
   name: string;
@@ -20,8 +23,51 @@ const NAV_ITEMS: NavItem[] = [
   { name: "logs", href: "/admin/logs" },
 ];
 
+export interface LogoutDependencies {
+  clearCache?: () => void;
+  fetchImpl?: typeof fetch;
+  replace?: (href: string) => void;
+  refresh?: () => void;
+}
+
+/**
+ * Clears cached client telemetry logs, terminates the server admin session cookie,
+ * and returns the browser to the `/login` terminal.
+ */
+export async function performAdminLogout(deps: LogoutDependencies = {}): Promise<void> {
+  const clearCache = deps.clearCache ?? (() => clearLogsCache());
+  const fetchFn = deps.fetchImpl ?? fetch;
+
+  clearCache();
+
+  try {
+    await fetchFn("/api/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+    });
+  } catch (err) {
+    console.warn("[AdminSidebar] Logout request failed:", err);
+  } finally {
+    if (deps.replace) {
+      deps.replace("/login");
+    }
+    deps.refresh?.();
+  }
+}
+
 export function AdminSidebar() {
   const pathname = usePathname() || "";
+  const router = useContext(AppRouterContext);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    await performAdminLogout({
+      replace: router ? (url) => router.replace(url) : undefined,
+      refresh: router ? () => router.refresh() : undefined,
+    });
+  };
 
   return (
     <aside
@@ -82,8 +128,21 @@ export function AdminSidebar() {
         })}
       </nav>
 
-      {/* 3. Footer Motif: Raw eva no back.png with zero badges, corner brackets, or extra padding */}
-      <div className="mt-auto overflow-hidden shrink-0">
+      {/* 3. NERV Session Termination Control */}
+      <div className="px-4 py-3 border-t border-white/15 shrink-0">
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={isLoggingOut}
+          data-testid="sidebar-logout-btn"
+          className="cursor-target w-full px-4 py-2 border border-eva-red/80 bg-black/45 hover:bg-eva-red text-white font-mono text-xs font-bold tracking-[0.22em] uppercase transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {isLoggingOut ? "TERMINATING..." : "LOGOUT"}
+        </button>
+      </div>
+
+      {/* 4. Footer Motif: Raw eva no back.png with zero badges, corner brackets, or extra padding */}
+      <div className="overflow-hidden shrink-0">
         <Image
           src="/eva dash/eva no back.png"
           alt="EVA Unit-01 Motif"

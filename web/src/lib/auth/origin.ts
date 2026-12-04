@@ -12,7 +12,30 @@ function normalizeUrl(urlOrHost: string, defaultProtocol = "https"): string {
 }
 
 /**
- * Extracts and sanitizes the primary host from a potentially comma-separated header value.
+ * Validates and normalizes an origin candidate into `<protocol>//<host>` (`http:` or `https:`),
+ * rejecting malformed URLs, embedded credentials, or path/query smuggling.
+ */
+function parseValidHttpOrigin(urlOrHost: string, defaultProtocol = "https"): string | null {
+  const normalized = normalizeUrl(urlOrHost, defaultProtocol);
+  try {
+    const parsed = new URL(normalized);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    if (parsed.pathname !== "/" || parsed.search || parsed.hash) {
+      return null;
+    }
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Extracts and sanitizes the primary value from a potentially comma-separated header value.
  */
 function extractFirstHeaderValue(headerVal: string | null | undefined): string | null {
   if (!headerVal) return null;
@@ -21,53 +44,57 @@ function extractFirstHeaderValue(headerVal: string | null | undefined): string |
 }
 
 /**
- * Dynamically resolves the canonical application origin based on:
- * 1. Request headers (x-forwarded-host, x-forwarded-proto, host)
- * 2. Fallback environment variables (NEXT_PUBLIC_APP_URL, VERCEL_PROJECT_PRODUCTION_URL, VERCEL_URL)
+ * Resolves the canonical application origin with strict trust ordering:
+ * 1. Explicit configured origins (`NEXT_PUBLIC_APP_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_URL`)
+ * 2. Request headers (`host` / `x-forwarded-host`, `x-forwarded-proto`), validated via WHATWG URL
  * 3. Request URL / nextUrl origin
  * 4. Default fallback: http://localhost:3000
  */
 export function getAppOrigin(request?: NextRequest | Request): string {
-  // 1. Dynamic resolution from request headers (adapting to reverse proxies and live Vercel domains)
-  if (request) {
-    const forwardedProto = extractFirstHeaderValue(request.headers.get("x-forwarded-proto"));
-    const forwardedHost = extractFirstHeaderValue(request.headers.get("x-forwarded-host"));
-    const host = forwardedHost || extractFirstHeaderValue(request.headers.get("host"));
-
-    if (host) {
-      const isLocal = host.startsWith("localhost") || host.startsWith("127.0.0.1");
-      const proto = forwardedProto || (isLocal ? "http" : "https");
-      return `${proto}://${host}`;
-    }
-
-    if ("nextUrl" in request && request.nextUrl?.origin) {
-      return request.nextUrl.origin;
-    }
-
-    if (request.url) {
-      try {
-        return new URL(request.url).origin;
-      } catch {
-        // Continue to fallback environment variables
-      }
-    }
-  }
-
-  // 2. Explicit environment variable override
+  // 1. Explicit environment variable override (never overridable by request headers)
   if (process.env.NEXT_PUBLIC_APP_URL && process.env.NEXT_PUBLIC_APP_URL.trim() !== "") {
-    return normalizeUrl(process.env.NEXT_PUBLIC_APP_URL);
+    const origin = parseValidHttpOrigin(process.env.NEXT_PUBLIC_APP_URL);
+    if (origin) return origin;
   }
 
-  // 3. Vercel deployment variables
+  // 2. Vercel deployment variables
   if (
     process.env.VERCEL_PROJECT_PRODUCTION_URL &&
     process.env.VERCEL_PROJECT_PRODUCTION_URL.trim() !== ""
   ) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim()}`;
+    const origin = parseValidHttpOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+    if (origin) return origin;
   }
 
   if (process.env.VERCEL_URL && process.env.VERCEL_URL.trim() !== "") {
-    return `https://${process.env.VERCEL_URL.trim()}`;
+    const origin = parseValidHttpOrigin(process.env.VERCEL_URL);
+    if (origin) return origin;
+  }
+
+  // 3. Fallback resolution from request headers when no configured origin exists
+  if (request) {
+    const rawProto = extractFirstHeaderValue(request.headers.get("x-forwarded-proto"))?.toLowerCase();
+    const forwardedProto = rawProto === "http" || rawProto === "https" ? rawProto : null;
+    const hostHeader = extractFirstHeaderValue(request.headers.get("host"));
+    const forwardedHost = extractFirstHeaderValue(request.headers.get("x-forwarded-host"));
+    const host = hostHeader || forwardedHost;
+
+    if (host) {
+      const isLocal = host.startsWith("localhost") || host.startsWith("127.0.0.1");
+      const proto = forwardedProto || (isLocal ? "http" : "https");
+      const origin = parseValidHttpOrigin(`${proto}://${host}`);
+      if (origin) return origin;
+    }
+
+    if ("nextUrl" in request && request.nextUrl?.origin) {
+      const origin = parseValidHttpOrigin(request.nextUrl.origin);
+      if (origin) return origin;
+    }
+
+    if (request.url) {
+      const origin = parseValidHttpOrigin(request.url);
+      if (origin) return origin;
+    }
   }
 
   // 4. Default fallback for local development

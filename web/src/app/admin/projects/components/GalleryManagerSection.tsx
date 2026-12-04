@@ -8,6 +8,7 @@ import {
   collectCloudinarySizeWarnings,
   deriveFilenameFromUrl,
   formatFileSize,
+  isSafePreviewOrLinkUrl,
   MAX_GALLERY_BATCH,
   MAX_GALLERY_CAPTION_LENGTH,
   MAX_GALLERY_ITEMS,
@@ -54,6 +55,7 @@ export function GalleryCarouselPreview({
 
   const activeIndex = ((rawIndex % gallery.length) + gallery.length) % gallery.length;
   const current = gallery[activeIndex];
+  const hasSafeUrl = isSafePreviewOrLinkUrl(current.url);
   const filename = deriveFilenameFromUrl(current.url, `gallery-${activeIndex + 1}`);
 
   const handlePrev = () => {
@@ -68,11 +70,17 @@ export function GalleryCarouselPreview({
     <div className="w-full space-y-2.5" data-testid="gallery-carousel-preview">
       {/* Main Centered Image Viewport */}
       <div className="w-full flex items-center justify-center bg-black/35 border border-white/25 min-h-[156px] p-2">
-        <img
-          src={current.url}
-          alt={current.caption || filename}
-          className="max-h-44 max-w-full object-contain"
-        />
+        {hasSafeUrl ? (
+          <img
+            src={current.url}
+            alt={current.caption || filename}
+            className="max-h-44 max-w-full object-contain"
+          />
+        ) : (
+          <span className="font-mono text-xs text-white/70">
+            Invalid gallery asset URL
+          </span>
+        )}
       </div>
 
       {/* Footer Strip: < filename (1/N) > + Open / Upload / Download */}
@@ -104,15 +112,17 @@ export function GalleryCarouselPreview({
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          <a
-            href={current.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Open ${filename} in new tab`}
-            className="px-1.5 py-0.5 bg-black/35 border border-white/35 hover:border-white text-[11px]"
-          >
-            ↗
-          </a>
+          {hasSafeUrl && (
+            <a
+              href={current.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${filename} in new tab`}
+              className="px-1.5 py-0.5 bg-black/35 border border-white/35 hover:border-white text-[11px]"
+            >
+              ↗
+            </a>
+          )}
           <button
             type="button"
             onClick={onSwitchToUpload}
@@ -121,16 +131,18 @@ export function GalleryCarouselPreview({
           >
             ↑
           </button>
-          <a
-            href={current.url}
-            download={filename}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Download ${filename}`}
-            className="px-1.5 py-0.5 bg-black/35 border border-white/35 hover:border-white text-[11px]"
-          >
-            ↓
-          </a>
+          {hasSafeUrl && (
+            <a
+              href={current.url}
+              download={filename}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Download ${filename}`}
+              className="px-1.5 py-0.5 bg-black/35 border border-white/35 hover:border-white text-[11px]"
+            >
+              ↓
+            </a>
+          )}
         </div>
       </div>
 

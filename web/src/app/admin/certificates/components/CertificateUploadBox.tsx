@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { AsciiSkeleton } from "ascii-reveal";
+import { isSafePreviewOrLinkUrl, isSvgFile } from "@/app/admin/projects/utils";
 
 export type UploadTabKey = "icon" | "cert" | "media";
 
@@ -81,20 +82,30 @@ export function CertificateUploadBox({
     };
   }, [stagedObjectUrls]);
 
-  // Determine the display target for the top-right external link icon
+  // Determine the display target for preview and external link button
   const displayImage = React.useMemo(() => {
     if (!isTabbed) {
-      return localPreview || currentUrl || null;
+      if (localPreview) return localPreview;
+      return isSafePreviewOrLinkUrl(currentUrl) ? currentUrl!.trim() : null;
     }
-    // In tabbed mode: most recent staged file, or most recent existing URL
+    // In tabbed mode: most recent staged file, or most recent safe existing URL
     if (stagedObjectUrls.length > 0) {
       return stagedObjectUrls[stagedObjectUrls.length - 1];
     }
-    if (existingUrls.length > 0) {
-      return existingUrls[existingUrls.length - 1];
-    }
-    return null;
+    const lastExisting = existingUrls[existingUrls.length - 1];
+    return isSafePreviewOrLinkUrl(lastExisting) ? lastExisting!.trim() : null;
   }, [isTabbed, localPreview, currentUrl, stagedObjectUrls, existingUrls]);
+
+  const latestStagedFile = isTabbed
+    ? stagedFiles[stagedFiles.length - 1] ?? null
+    : selectedFile ?? null;
+  const isStagedSvg = Boolean(
+    (isTabbed ? stagedObjectUrls.length > 0 : Boolean(localPreview)) &&
+      isSvgFile(latestStagedFile)
+  );
+  const canOpenExternal = Boolean(
+    displayImage && !isStagedSvg && isSafePreviewOrLinkUrl(displayImage)
+  );
 
   const isUploadDisabled = disabled || Boolean(readOnlyNote);
 
@@ -151,7 +162,7 @@ export function CertificateUploadBox({
 
   const handleExternalLink = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (displayImage) {
+    if (canOpenExternal && displayImage) {
       window.open(displayImage, "_blank", "noopener,noreferrer");
     }
   };
@@ -250,14 +261,16 @@ export function CertificateUploadBox({
         <button
           type="button"
           onClick={handleExternalLink}
-          disabled={!displayImage}
+          disabled={!canOpenExternal}
           aria-label={
-            displayImage
+            canOpenExternal
               ? "View latest uploaded file in new tab"
+              : isStagedSvg
+              ? "Opening staged SVG in new tab disabled"
               : "No media file to view"
           }
           className={`absolute top-2.5 right-2.5 z-20 transition-colors ${
-            displayImage
+            canOpenExternal
               ? "text-white hover:text-eva-teal cursor-pointer"
               : "text-white/40 cursor-not-allowed"
           }`}

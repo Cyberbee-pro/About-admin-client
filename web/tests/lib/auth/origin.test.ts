@@ -82,6 +82,30 @@ describe("Dynamic Application Origin & OAuth Callback Resolution", () => {
       const origin = getAppOrigin();
       assert.strictEqual(origin, "http://localhost:3000");
     });
+
+    test("prefers configured NEXT_PUBLIC_APP_URL over spoofed x-forwarded-host and host headers", () => {
+      process.env.NEXT_PUBLIC_APP_URL = "https://client.shibraj.dev";
+      const req = new NextRequest("http://localhost:3000/api/auth/github/callback", {
+        headers: {
+          "x-forwarded-host": "evil.attacker.com",
+          "x-forwarded-proto": "http",
+          host: "evil.attacker.com",
+        },
+      });
+
+      assert.strictEqual(getAppOrigin(req), "https://client.shibraj.dev");
+    });
+
+    test("rejects malformed or path-smuggled x-forwarded-host header values", () => {
+      const req = new NextRequest("http://localhost:3000/api/auth/github", {
+        headers: {
+          "x-forwarded-host": "evil.com/phish",
+          "x-forwarded-proto": "https",
+        },
+      });
+
+      assert.strictEqual(getAppOrigin(req), "http://localhost:3000");
+    });
   });
 
   describe("getGitHubCallbackUrl", () => {
