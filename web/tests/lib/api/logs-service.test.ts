@@ -632,11 +632,11 @@ describe("Phase 1 — Client Filtering, Sorting, Metadata & UTC Grouping", () =>
     assert.equal(formatUtcTimeShort("2026-04-05T12:30:45.000Z"), "12:30:45");
     assert.equal(formatMonthShortLabel("2026-04"), "APR");
 
-    // Chronological UTC month buckets (oldest -> newest)
+    // Reverse-chronological UTC month buckets (newest -> oldest)
     const buckets = buildChronologicalMonthBuckets(entries);
     assert.deepEqual(
       buckets.map((b) => `${b.monthKey}:${b.label}:${b.logs.length}`),
-      ["2026-01:Jan:1", "2026-02:Feb:1", "2026-04:APR:1"]
+      ["2026-04:APR:1", "2026-02:Feb:1", "2026-01:Jan:1"]
     );
   });
 });

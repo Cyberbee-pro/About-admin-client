@@ -686,7 +686,8 @@ export function applyClientFiltersAndSort(
 }
 
 /**
- * Groups filtered logs into chronological (oldest -> newest) UTC months and chronological logs inside each month.
+ * Groups filtered logs into reverse-chronological (newest -> oldest) UTC months
+ * while keeping chronological log entries within each month.
  * Used by Compact Circuit Timeline mode regardless of Full mode sort order.
  */
 export function buildChronologicalMonthBuckets(
@@ -705,7 +706,7 @@ export function buildChronologicalMonthBuckets(
     }
   }
 
-  const monthKeys = Array.from(byMonth.keys()).sort((a, b) => a.localeCompare(b));
+  const monthKeys = Array.from(byMonth.keys()).sort((a, b) => b.localeCompare(a));
   return monthKeys.map((monthKey) => {
     const logs = [...(byMonth.get(monthKey) ?? [])].sort((a, b) => {
       const diff = parseTimestampMs(a.timestamp) - parseTimestampMs(b.timestamp);
