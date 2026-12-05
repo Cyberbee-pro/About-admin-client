@@ -63,12 +63,12 @@ describe("Phase 3 — Procedural Compact Circuit Geometry & Memoization", () => 
     clearCompactCircuitGeometryCache();
   });
 
-  test("groups chronological UTC months, alternates column directions, computes severity bridges, and memoizes cache hits", () => {
+  test("groups reverse-chronological UTC months (current -> previous -> prev of prev), alternates column directions, computes severity bridges, and memoizes cache hits", () => {
     const logs: ILogEntry[] = [
-      // Out-of-order input (as returned newest-first by backend) -> should still build Jan, Feb, APR
+      // Out-of-order input -> should build APR, Feb, Jan left-to-right (newest -> oldest)
+      ...makeMonthLogs("2026-01", 3, { level: "INFO", statusCode: 200 }),
       ...makeMonthLogs("2026-04", 10, { level: "WARN", statusCode: 404 }),
       ...makeMonthLogs("2026-02", 5, { level: "ERROR", statusCode: 500 }),
-      ...makeMonthLogs("2026-01", 3, { level: "INFO", statusCode: 200 }),
     ];
 
     const geom1 = computeCompactCircuitGeometry({
@@ -79,23 +79,23 @@ describe("Phase 3 — Procedural Compact Circuit Geometry & Memoization", () => 
       expandedMonths: {},
     });
 
-    // Months sorted chronologically left-to-right
+    // Months sorted reverse-chronologically left-to-right
     assert.deepEqual(
       geom1.months.map((m) => `${m.monthKey}:${m.label}`),
-      ["2026-01:Jan", "2026-02:Feb", "2026-04:APR"]
+      ["2026-04:APR", "2026-02:Feb", "2026-01:Jan"]
     );
-    // Column count adapts dynamically: 3 logs -> 1 col, 5 logs -> 1 col, 10 logs -> 2 cols (down -> up)
-    assert.equal(geom1.months[0].columns.length, 1);
+    // Column count adapts dynamically: 10 logs -> 2 cols (down -> up), 5 logs -> 1 col, 3 logs -> 1 col
+    assert.equal(geom1.months[0].columns.length, 2);
+    assert.equal(geom1.months[0].columns[0].direction, "down");
+    assert.equal(geom1.months[0].columns[1].direction, "up");
+    assert.equal(geom1.months[0].columns[0].bars.length, 8);
+    assert.equal(geom1.months[0].columns[1].bars.length, 2);
     assert.equal(geom1.months[1].columns.length, 1);
-    assert.equal(geom1.months[2].columns.length, 2);
-    assert.equal(geom1.months[2].columns[0].direction, "down");
-    assert.equal(geom1.months[2].columns[1].direction, "up");
-    assert.equal(geom1.months[2].columns[0].bars.length, 8);
-    assert.equal(geom1.months[2].columns[1].bars.length, 2);
+    assert.equal(geom1.months[2].columns.length, 1);
 
-    // Bridges carry severity color of preceding month
+    // Bridges carry severity color of preceding (left-side) month
     assert.equal(geom1.bridges.length, 2);
-    assert.equal(geom1.bridges[0].separatorColorVar, "var(--eva-teal)");
+    assert.equal(geom1.bridges[0].separatorColorVar, "var(--eva-orange)");
     assert.equal(geom1.bridges[1].separatorColorVar, "var(--eva-red)");
 
     // Exact cache hit preserves object identity
@@ -167,7 +167,7 @@ describe("Phase 3 — Procedural Compact Circuit Geometry & Memoization", () => 
     // Concrete case (37 logs, barsPerColumn=12): expanded places stat++.svg on Col 4 vertical spine above 37th bar,
     // keeps Col 3 -> Col 4 bottom turn flat at bottomY, and routes 4-col inter-month bridge vertically through stat -- hazz.svg
     const novExpanded = computeCompactCircuitGeometry({
-      logs: [...makeMonthLogs("2026-11", 37), ...makeMonthLogs("2026-12", 5)],
+      logs: [...makeMonthLogs("2026-10", 5), ...makeMonthLogs("2026-11", 37)],
       filterKey: "nov-37-bridged",
       datasetVersion: 1,
       barsPerColumn: 12,
@@ -242,16 +242,18 @@ describe("Phase 3 — Procedural Compact Circuit Geometry & Memoization", () => 
     });
     assert.ok(narrowGeom.svgHeight <= 500);
 
-    // Focused month persists by monthKey when older months are prepended after pagination
-    const beforePrepend = [{ monthKey: "2026-01" }, { monthKey: "2026-02" }];
-    const afterPrepend = [
-      { monthKey: "2025-11" },
-      { monthKey: "2025-12" },
-      { monthKey: "2026-01" },
+    // Focused month persists by monthKey when older months are appended on the right after pagination
+    const beforeAppend = [{ monthKey: "2026-02" }, { monthKey: "2026-01" }];
+    const afterAppend = [
       { monthKey: "2026-02" },
+      { monthKey: "2026-01" },
+      { monthKey: "2025-12" },
+      { monthKey: "2025-11" },
     ];
-    assert.equal(resolveFocusedMonthIndex(beforePrepend, "2026-02"), 1);
-    assert.equal(resolveFocusedMonthIndex(afterPrepend, "2026-02"), 3);
+    assert.equal(resolveFocusedMonthIndex(beforeAppend, null), 0);
+    assert.equal(resolveFocusedMonthIndex(beforeAppend, "2026-02"), 0);
+    assert.equal(resolveFocusedMonthIndex(afterAppend, "2026-02"), 0);
+    assert.equal(resolveFocusedMonthIndex(afterAppend, "2026-01"), 1);
 
     assert.deepEqual(computeSlidingWindowSlots(4, 0), [
       "active",
@@ -315,7 +317,7 @@ describe("Phase 3 — Compact Circuit View, @floating-ui/react Tooltip & Cross-M
     assert.match(html, /data-testid="overflow-op-ind-2026-01"/);
     assert.match(html, /data-svg-asset="stat\+\+\.svg"/);
     assert.match(html, /#7B47DC/);
-    assert.match(html, /data-testid="circuit-bridge-2026-01"/);
+    assert.match(html, /data-testid="circuit-bridge-2026-02"/);
     assert.match(html, /data-svg-asset="stat -- hazz\.svg"/);
     assert.match(html, /data-svg-asset="pent-set\.svg"/);
     assert.match(html, /data-testid="end-node-pents"/);
@@ -448,16 +450,16 @@ describe("Phase 3 — Compact Circuit View, @floating-ui/react Tooltip & Cross-M
     const aprTiming = timeline.monthTimingByKey.get("2026-04");
     assert.ok(janTiming && febTiming && aprTiming);
 
-    // Rightmost month energizes before middle and leftmost months
-    assert.equal(aprTiming.reverseOrder, 0);
+    // Rightmost month (2026-01) energizes before middle (2026-02) and leftmost current month (2026-04)
+    assert.equal(janTiming.reverseOrder, 0);
     assert.equal(febTiming.reverseOrder, 1);
-    assert.equal(janTiming.reverseOrder, 2);
-    assert.ok(aprTiming.spineDelayMs < febTiming.spineDelayMs);
-    assert.ok(febTiming.spineDelayMs < janTiming.spineDelayMs);
-    assert.ok(aprTiming.barStartDelayMs < febTiming.barStartDelayMs);
+    assert.equal(aprTiming.reverseOrder, 2);
+    assert.ok(janTiming.spineDelayMs < febTiming.spineDelayMs);
+    assert.ok(febTiming.spineDelayMs < aprTiming.spineDelayMs);
+    assert.ok(janTiming.barStartDelayMs < febTiming.barStartDelayMs);
 
     // Within a month, op-ind bars step sequentially and stat++.svg ignites right after the final visible bar
-    const aprBars = geom.months[2].columns.flatMap((c) => c.bars);
+    const aprBars = geom.months[0].columns.flatMap((c) => c.bars);
     for (let i = 1; i < aprBars.length; i += 1) {
       const prevBar = timeline.barTimingById.get(aprBars[i - 1].id);
       const currBar = timeline.barTimingById.get(aprBars[i].id);
@@ -467,6 +469,51 @@ describe("Phase 3 — Compact Circuit View, @floating-ui/react Tooltip & Cross-M
     const lastAprBar = timeline.barTimingById.get(aprBars[aprBars.length - 1].id);
     assert.ok(lastAprBar && aprTiming.overflowDelayMs !== null);
     assert.ok(aprTiming.overflowDelayMs > lastAprBar.delayMs);
+
+    // Dec -> Nov -> Oct render left-to-right (smallest x -> middle x -> largest x) with valid bridge connectors
+    const decNovOctLogs: ILogEntry[] = [
+      ...makeMonthLogs("2026-10", 4, { level: "INFO", statusCode: 200 }),
+      ...makeMonthLogs("2026-12", 5, { level: "ERROR", statusCode: 500 }),
+      ...makeMonthLogs("2026-11", 6, { level: "WARN", statusCode: 404 }),
+    ];
+    const decNovOctGeom = computeCompactCircuitGeometry({
+      logs: decNovOctLogs,
+      filterKey: "dec-nov-oct",
+      datasetVersion: 1,
+      barsPerColumn: 8,
+      expandedMonths: {},
+    });
+    assert.deepEqual(
+      decNovOctGeom.months.map((m) => `${m.monthKey}:${m.label}`),
+      ["2026-12:Dec", "2026-11:Nov", "2026-10:Oct"]
+    );
+    const [decM, novM, octM] = decNovOctGeom.months;
+    assert.ok(decM.startX < novM.startX && novM.startX < octM.startX);
+    assert.equal(decNovOctGeom.bridges.length, 2);
+    assert.equal(decNovOctGeom.bridges[0].monthKey, "2026-12");
+    assert.equal(decNovOctGeom.bridges[1].monthKey, "2026-11");
+    assert.ok(decNovOctGeom.bridges[0].riserX > decM.endX && decNovOctGeom.bridges[0].riserX < novM.startX);
+    assert.ok(decNovOctGeom.bridges[1].riserX > novM.endX && decNovOctGeom.bridges[1].riserX < octM.startX);
+    assert.ok(decNovOctGeom.trailingClusterPoint && decNovOctGeom.trailingClusterPoint.x > octM.endX);
+
+    const decNovOctHtml = renderToString(
+      <LogsCompactCircuitView
+        logs={decNovOctLogs}
+        filterKey="dec-nov-oct"
+        datasetVersion={1}
+        loadedPage={1}
+        totalPages={1}
+        isLoadingOlder={false}
+        onLoadOlder={() => {}}
+        onSelectLog={() => {}}
+      />
+    );
+    const decLabelXMatch = /<text x="(\d+(?:\.\d+)?)"[^>]*>Dec<\/text>/.exec(decNovOctHtml);
+    const novLabelXMatch = /<text x="(\d+(?:\.\d+)?)"[^>]*>Nov<\/text>/.exec(decNovOctHtml);
+    const octLabelXMatch = /<text x="(\d+(?:\.\d+)?)"[^>]*>Oct<\/text>/.exec(decNovOctHtml);
+    assert.ok(decLabelXMatch && novLabelXMatch && octLabelXMatch);
+    assert.ok(Number(decLabelXMatch[1]) < Number(novLabelXMatch[1]));
+    assert.ok(Number(novLabelXMatch[1]) < Number(octLabelXMatch[1]));
 
     // Expanded 60-bar heavy month still completes cleanly inside ~1.4s-1.8s budget
     const heavyGeom = computeCompactCircuitGeometry({
@@ -507,8 +554,8 @@ describe("Phase 3 — Compact Circuit View, @floating-ui/react Tooltip & Cross-M
     assert.match(html, /data-build-step="0"/);
     assert.match(html, /animation-delay:\d+ms/);
     assert.match(html, /pointer-events:auto/);
-    assert.match(html, /data-testid="circuit-month-2026-04"[^>]*data-trace-order="0"/);
-    assert.match(html, /data-testid="circuit-month-2026-01"[^>]*data-trace-order="2"/);
+    assert.match(html, /data-testid="circuit-month-2026-01"[^>]*data-trace-order="0"/);
+    assert.match(html, /data-testid="circuit-month-2026-04"[^>]*data-trace-order="2"/);
 
     // Compact collapse extinguish stagger runs tail-to-front (last bar = 0ms, earlier bars increase)
     const tailCollapse = computeCompactCollapseExtinguishDelayMs(34, 23, 35);
