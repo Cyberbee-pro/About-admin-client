@@ -924,11 +924,30 @@ Tags are free-form strings validated and normalized strictly in this sequential 
 
 #### `GET /api/v1/config`
 - **Access**: Public
-- **Behavior**: Fetches the global configuration document.
+- **Behavior**: Fetches the global configuration document plus unified visible `socials` (sorted by `{ order: 1, createdAt: 1 }`) and active `resume` metadata (`url`, `fileName`, `updatedAt`) via the shared `loadPublicConnectAndConfig()` helper. Returns `socials` and `resume` at both the top level and inside `data`.
 - **Response**: `200 OK`
 ```json
 {
   "success": true,
+  "socials": [
+    {
+      "id": "665f00000000000000000001",
+      "_id": "665f00000000000000000001",
+      "label": "GitHub",
+      "url": "https://github.com/example",
+      "platform": "github",
+      "icon": "github",
+      "order": 1,
+      "visible": true,
+      "createdAt": "2026-12-22T12:00:00.000Z",
+      "updatedAt": "2026-12-22T12:00:00.000Z"
+    }
+  ],
+  "resume": {
+    "url": "https://res.cloudinary.com/demo/raw/upload/portfolio/site_config/resume/resume_date_1.pdf",
+    "fileName": "resume.pdf",
+    "updatedAt": "2026-10-17T09:42:00.000Z"
+  },
   "data": {
     "_id": "670fa123456789abcdef0030",
     "name": "Cyberbee",
@@ -947,7 +966,26 @@ Tags are free-form strings validated and normalized strictly in this sequential 
     "statusMessage": "Building next-gen systems",
     "bioSummary": "Software engineer passionate about scalable architectures and 3D web experiences.",
     "createdAt": "2026-01-01T00:00:00.000Z",
-    "updatedAt": "2026-10-17T09:42:00.000Z"
+    "updatedAt": "2026-10-17T09:42:00.000Z",
+    "socials": [
+      {
+        "id": "665f00000000000000000001",
+        "_id": "665f00000000000000000001",
+        "label": "GitHub",
+        "url": "https://github.com/example",
+        "platform": "github",
+        "icon": "github",
+        "order": 1,
+        "visible": true,
+        "createdAt": "2026-12-22T12:00:00.000Z",
+        "updatedAt": "2026-12-22T12:00:00.000Z"
+      }
+    ],
+    "resume": {
+      "url": "https://res.cloudinary.com/demo/raw/upload/portfolio/site_config/resume/resume_date_1.pdf",
+      "fileName": "resume.pdf",
+      "updatedAt": "2026-10-17T09:42:00.000Z"
+    }
   }
 }
 ```
