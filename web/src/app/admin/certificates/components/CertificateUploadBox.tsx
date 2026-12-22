@@ -31,6 +31,17 @@ export interface CertificateUploadBoxProps {
   onRemoveStagedFile?: (index: number) => void;
   readOnlyNote?: string;
   uploadError?: string | null;
+
+  // Optional backwards-compatible extensions (e.g. PDF resume upload mode)
+  accept?: string;
+  previewMode?: "image" | "pdf";
+  fileValidator?: (file: File) => string | null;
+  onValidationError?: (message: string | null) => void;
+  ariaLabel?: string;
+  emptyLabel?: string;
+  uploadingLabel?: string;
+  externalHref?: string | null;
+  statusContent?: React.ReactNode;
 }
 
 export function CertificateUploadBox({
@@ -51,16 +62,27 @@ export function CertificateUploadBox({
   onRemoveStagedFile,
   readOnlyNote,
   uploadError,
+  accept = "image/*",
+  previewMode = "image",
+  fileValidator,
+  onValidationError,
+  ariaLabel,
+  emptyLabel = "Drag and drop or click to upload",
+  uploadingLabel = "TRANSMITTING MEDIA...",
+  externalHref,
+  statusContent,
 }: CertificateUploadBoxProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const isTabbed = Boolean(tabs && tabs.length > 0);
 
-  // Single-file local preview (for non-tabbed usage)
+  const isPdfMode = previewMode === "pdf";
+
+  // Single-file local preview (for non-tabbed image usage; skip object URL for PDF mode)
   const localPreview = React.useMemo(() => {
-    if (!selectedFile) return null;
+    if (!selectedFile || isPdfMode) return null;
     return URL.createObjectURL(selectedFile);
-  }, [selectedFile]);
+  }, [selectedFile, isPdfMode]);
 
   React.useEffect(() => {
     return () => {
@@ -84,6 +106,7 @@ export function CertificateUploadBox({
 
   // Determine the display target for preview and external link button
   const displayImage = React.useMemo(() => {
+    if (isPdfMode) return null;
     if (!isTabbed) {
       if (localPreview) return localPreview;
       return isSafePreviewOrLinkUrl(currentUrl) ? currentUrl!.trim() : null;
@@ -94,17 +117,24 @@ export function CertificateUploadBox({
     }
     const lastExisting = existingUrls[existingUrls.length - 1];
     return isSafePreviewOrLinkUrl(lastExisting) ? lastExisting!.trim() : null;
-  }, [isTabbed, localPreview, currentUrl, stagedObjectUrls, existingUrls]);
+  }, [isPdfMode, isTabbed, localPreview, currentUrl, stagedObjectUrls, existingUrls]);
+
+  const resolvedExternalUrl = externalHref
+    ? isSafePreviewOrLinkUrl(externalHref)
+      ? externalHref.trim()
+      : null
+    : displayImage;
 
   const latestStagedFile = isTabbed
     ? stagedFiles[stagedFiles.length - 1] ?? null
     : selectedFile ?? null;
   const isStagedSvg = Boolean(
-    (isTabbed ? stagedObjectUrls.length > 0 : Boolean(localPreview)) &&
+    !isPdfMode &&
+      (isTabbed ? stagedObjectUrls.length > 0 : Boolean(localPreview)) &&
       isSvgFile(latestStagedFile)
   );
   const canOpenExternal = Boolean(
-    displayImage && !isStagedSvg && isSafePreviewOrLinkUrl(displayImage)
+    resolvedExternalUrl && !isStagedSvg && isSafePreviewOrLinkUrl(resolvedExternalUrl)
   );
 
   const isUploadDisabled = disabled || Boolean(readOnlyNote);
@@ -124,37 +154,60 @@ export function CertificateUploadBox({
     setIsDragOver(false);
   };
 
+  const processIncomingFiles = (incoming: File[]) => {
+    if (incoming.length === 0) return;
+
+    if (fileValidator) {
+      const target = incoming[0];
+      const validationErr = fileValidator(target);
+      if (validationErr) {
+        onValidationError?.(validationErr);
+        return;
+      }
+      onValidationError?.(null);
+      if (isTabbed && onAddFiles) {
+        onAddFiles([target]);
+      } else if (onFileSelect) {
+        onFileSelect(target);
+      }
+      return;
+    }
+
+    const filtered = isPdfMode
+      ? incoming.filter(
+          (f) =>
+            f.type === "application/pdf" ||
+            f.name.toLowerCase().endsWith(".pdf")
+        )
+      : incoming.filter((f) => f.type.startsWith("image/"));
+    if (filtered.length === 0) {
+      if (isPdfMode) {
+        onValidationError?.("Only PDF files (.pdf) are allowed.");
+      }
+      return;
+    }
+    onValidationError?.(null);
+
+    if (isTabbed && onAddFiles) {
+      onAddFiles(filtered);
+    } else if (onFileSelect) {
+      onFileSelect(filtered[0]);
+    }
+  };
+
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragOver(false);
     if (isUploadDisabled) return;
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const droppedFiles = Array.from(e.dataTransfer.files).filter((f) =>
-        f.type.startsWith("image/")
-      );
-      if (droppedFiles.length === 0) return;
-
-      if (isTabbed && onAddFiles) {
-        onAddFiles(droppedFiles);
-      } else if (onFileSelect) {
-        onFileSelect(droppedFiles[0]);
-      }
+      processIncomingFiles(Array.from(e.dataTransfer.files));
     }
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      const selected = Array.from(e.target.files).filter((f) =>
-        f.type.startsWith("image/")
-      );
-      if (selected.length === 0) return;
-
-      if (isTabbed && onAddFiles) {
-        onAddFiles(selected);
-      } else if (onFileSelect) {
-        onFileSelect(selected[0]);
-      }
+      processIncomingFiles(Array.from(e.target.files));
       // Reset input so same file can be re-selected if removed
       e.target.value = "";
     }
@@ -162,8 +215,8 @@ export function CertificateUploadBox({
 
   const handleExternalLink = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (canOpenExternal && displayImage) {
-      window.open(displayImage, "_blank", "noopener,noreferrer");
+    if (canOpenExternal && resolvedExternalUrl) {
+      window.open(resolvedExternalUrl, "_blank", "noopener,noreferrer");
     }
   };
 
@@ -228,7 +281,10 @@ export function CertificateUploadBox({
         data-ascii="surface"
         role="button"
         tabIndex={isUploadDisabled ? -1 : 0}
-        aria-label={isTabbed ? `Upload ${activeTab} media` : "Upload certificate media"}
+        aria-label={
+          ariaLabel ||
+          (isTabbed ? `Upload ${activeTab} media` : "Upload certificate media")
+        }
         onClick={handleClick}
         onKeyDown={(e) => {
           if (e.target !== e.currentTarget) return;
@@ -249,7 +305,7 @@ export function CertificateUploadBox({
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/*"
+          accept={accept}
           multiple={multipleAllowed}
           onChange={handleChange}
           disabled={isUploadDisabled}
@@ -296,7 +352,7 @@ export function CertificateUploadBox({
             rows={3}
             blockWidth={80}
             blockHeight={45}
-            label="TRANSMITTING MEDIA..."
+            label={uploadingLabel}
             compact
           />
         ) : (
@@ -381,8 +437,10 @@ export function CertificateUploadBox({
                 )}
 
                 <span className="text-xs sm:text-sm font-mono text-white leading-tight font-normal">
-                  Drag and drop or click to upload
+                  {emptyLabel}
                 </span>
+
+                {statusContent}
 
                 {/* Staged previews row in tabbed mode */}
                 {isTabbed && (stagedObjectUrls.length > 0 || existingUrls.length > 0) && (

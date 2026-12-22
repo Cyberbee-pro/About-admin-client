@@ -483,3 +483,76 @@ export interface ApiErrorResponse {
   message: string;
   errors?: Record<string, unknown> | string[];
 }
+
+// --- Get in Touch / Connect Models ---
+export interface SiteSocialLink {
+  id: string;
+  _id: string;
+  label: string;
+  url: string;
+  platform: string;
+  icon?: string;
+  order: number;
+  visible: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateSiteSocialLinkInput {
+  label: string;
+  url: string;
+  platform: string;
+  icon?: string;
+  order?: number;
+  visible?: boolean;
+}
+
+export type UpdateSiteSocialLinkInput = Partial<CreateSiteSocialLinkInput>;
+
+export interface ResumeAssetSummary {
+  url: string | null;
+  fileName: string;
+  updatedAt: string | null;
+}
+
+export interface ConnectPayload {
+  socials: SiteSocialLink[];
+  resume: ResumeAssetSummary;
+}
+
+export interface ConnectResponse {
+  success: boolean;
+  socials: SiteSocialLink[];
+  resume: ResumeAssetSummary;
+  data: ConnectPayload;
+}
+
+export interface ResumeMutationResponse {
+  success: boolean;
+  message: string;
+  url: string | null;
+  fileName: string;
+  updatedAt: string | null;
+  data: ResumeAssetSummary;
+}
+
+export interface ContactMessage {
+  id: string;
+  _id: string;
+  name: string;
+  email: string;
+  message: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface ContactMessagesResponse {
+  success: boolean;
+  count: number;
+  unreadCount: number;
+  data: ContactMessage[];
+}
+
+export interface UpdateContactMessageInput {
+  read: boolean;
+}
