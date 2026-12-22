@@ -32,6 +32,10 @@ export interface RequestOptions {
    * Optional custom AbortSignal.
    */
   signal?: AbortSignal;
+  /**
+   * Optional fetch cache mode (e.g. "no-store").
+   */
+  cache?: RequestCache;
 }
 
 /**
@@ -124,6 +128,7 @@ export async function apiClient<T>(endpoint: string, options: RequestOptions = {
     headers,
     body: requestBody,
     signal,
+    ...(options.cache ? { cache: options.cache } : {}),
   };
 
   if (isClient && needsAdminAuth) {

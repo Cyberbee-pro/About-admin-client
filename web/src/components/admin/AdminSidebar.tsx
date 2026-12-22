@@ -1,12 +1,17 @@
 "use client";
 
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import LiquidButton from "@/components/LiquidButton";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { AsciiReveal } from "ascii-reveal";
 import { clearLogsCache } from "@/app/admin/logs/logsService";
+import {
+  getContactMessages,
+  UNREAD_MESSAGES_EVENT_NAME,
+  UnreadMessagesEventDetail,
+} from "@/lib/api/connectService";
 
 interface NavItem {
   name: string;
@@ -20,6 +25,7 @@ const NAV_ITEMS: NavItem[] = [
   { name: "Certificates", href: "/admin/certificates" },
   { name: "experiences", href: "/admin/experiences" },
   { name: "projects", href: "/admin/projects" },
+  { name: "GET IN TOUCH", href: "/admin/connect" },
   { name: "logs", href: "/admin/logs" },
 ];
 
@@ -59,6 +65,37 @@ export function AdminSidebar() {
   const pathname = usePathname() || "";
   const router = useContext(AppRouterContext);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadUnreadCount = async () => {
+      try {
+        const res = await getContactMessages();
+        if (active && typeof res.unreadCount === "number") {
+          setUnreadCount(Math.max(0, res.unreadCount));
+        }
+      } catch {
+        // Silently ignore auth/network failures in sidebar badge fetch
+      }
+    };
+
+    void loadUnreadCount();
+
+    const handleUnreadUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<UnreadMessagesEventDetail>).detail;
+      if (active && typeof detail?.unreadCount === "number") {
+        setUnreadCount(Math.max(0, detail.unreadCount));
+      }
+    };
+
+    window.addEventListener(UNREAD_MESSAGES_EVENT_NAME, handleUnreadUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener(UNREAD_MESSAGES_EVENT_NAME, handleUnreadUpdate);
+    };
+  }, []);
 
   const handleLogout = async () => {
     if (isLoggingOut) return;
@@ -122,14 +159,25 @@ export function AdminSidebar() {
               }`}
               contentClassName="w-full !justify-start"
             >
-              <span>{item.name}</span>
+              <span className="flex w-full items-center justify-between gap-2">
+                <span>{item.name}</span>
+                {item.href === "/admin/connect" && unreadCount > 0 && (
+                  <span
+                    data-testid="sidebar-connect-unread-badge"
+                    aria-label={`${unreadCount} unread messages`}
+                    className="inline-flex min-w-5 items-center justify-center bg-eva-orange px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none text-eva-black tabular-nums"
+                  >
+                    {unreadCount}
+                  </span>
+                )}
+              </span>
             </LiquidButton>
           );
         })}
       </nav>
 
       {/* 3. NERV Session Termination Control */}
-      <div className="px-4 py-3 border-t border-white/15 shrink-0">
+      <div className="px-4 py-3 shrink-0">
         <button
           type="button"
           onClick={handleLogout}

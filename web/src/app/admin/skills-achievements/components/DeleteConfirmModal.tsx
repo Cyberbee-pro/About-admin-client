@@ -13,7 +13,10 @@ export interface DeleteConfirmModalProps {
     | "project"
     | "version"
     | "gallery image"
-    | "person";
+    | "person"
+    | "social link"
+    | "resume"
+    | "message";
   itemName: string;
   onConfirm: () => void;
   onCancel: () => void;
