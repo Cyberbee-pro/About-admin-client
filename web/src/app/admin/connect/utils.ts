@@ -1,5 +1,5 @@
 import { ApiClientError } from "@/lib/api/client";
-import { ContactMessage, SiteSocialLink } from "@/lib/api/types";
+import { SiteSocialLink } from "@/lib/api/types";
 
 export const SOCIAL_PLATFORM_OPTIONS = [
   "github",
@@ -15,12 +15,15 @@ export type SocialPlatformPreset = (typeof SOCIAL_PLATFORM_OPTIONS)[number];
 export const SOCIAL_LABEL_MAX_LENGTH = 80;
 export const SOCIAL_URL_MAX_LENGTH = 500;
 export const SOCIAL_PLATFORM_MAX_LENGTH = 50;
+export const SOCIAL_SUBADDRESS_MAX_LENGTH = 64;
 export const RESUME_MAX_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB (CL_RESUME_MAX_SIZE)
 
 export interface SocialLinkFormValues {
   label: string;
   platform: string;
   url: string;
+  email?: string;
+  subaddress?: string;
   order: string;
   visible: boolean;
 }
@@ -28,12 +31,13 @@ export interface SocialLinkFormValues {
 export interface SocialLinkValidationResult {
   isValid: boolean;
   error: string | null;
-  invalidField: "label" | "platform" | "url" | "order" | null;
+  invalidField: "label" | "platform" | "url" | "email" | "subaddress" | "order" | null;
   normalized?: {
     label: string;
     platform: string;
     icon: string;
     url: string;
+    subaddress?: string;
     order: number;
     visible: boolean;
   };
@@ -47,19 +51,219 @@ export interface ConnectErrorInfo {
 
 const CONTROL_OR_WHITESPACE_RE = /[\s\x00-\x1f\x7f]/;
 const SIMPLE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SUBADDRESS_RE = /^[a-zA-Z0-9._-]+$/;
 
 export function resolveSocialId(link: Pick<SiteSocialLink, "id" | "_id">): string {
   return link.id || link._id;
 }
 
-export function resolveMessageId(msg: Pick<ContactMessage, "id" | "_id">): string {
-  return msg.id || msg._id;
+export function isEmailPlatform(platform: string | null | undefined): boolean {
+  return (platform ?? "").trim().toLowerCase() === "email";
 }
 
 /**
- * Validates social URLs matching backend `isValidSocialUrl`:
- * - Non-empty, max 500 chars, no embedded whitespace or control characters
- * - Absolute `http:`, `https:`, or `mailto:` with a valid email address
+ * Strips a leading `mailto:` prefix (case-insensitive) and any trailing `?query`
+ * while preserving dots and characters in the email address.
+ */
+export function stripMailtoPrefix(raw: string): string {
+  let cleaned = raw.trim();
+  if (/^mailto:/i.test(cleaned)) {
+    cleaned = cleaned.slice("mailto:".length);
+  }
+  const queryIdx = cleaned.indexOf("?");
+  if (queryIdx !== -1) {
+    cleaned = cleaned.slice(0, queryIdx);
+  }
+  return cleaned.trim();
+}
+
+/**
+ * Strips a single leading `+` from an RFC 5233 email subaddress tag.
+ */
+export function normalizeSubaddress(raw: string): string {
+  const trimmed = raw.trim();
+  return trimmed.startsWith("+") ? trimmed.slice(1) : trimmed;
+}
+
+/**
+ * Parses an existing email social link (`url` + optional `subaddress`) into
+ * separate base email (dots preserved) and subaddress inputs for Edit initialization.
+ */
+export function parseEmailSocialValue(
+  rawUrl: string | undefined,
+  explicitSubaddress?: string
+): { email: string; subaddress: string } {
+  const stripped = stripMailtoPrefix(rawUrl ?? "");
+  const atIdx = stripped.indexOf("@");
+  let baseEmail = stripped;
+  let embeddedTag = "";
+
+  if (atIdx !== -1) {
+    const local = stripped.slice(0, atIdx);
+    const domain = stripped.slice(atIdx + 1);
+    const plusIdx = local.indexOf("+");
+    if (plusIdx !== -1) {
+      baseEmail = `${local.slice(0, plusIdx)}@${domain}`;
+      embeddedTag = local.slice(plusIdx + 1);
+    } else {
+      baseEmail = `${local}@${domain}`;
+    }
+  }
+
+  const trimmedExplicit =
+    typeof explicitSubaddress === "string" ? explicitSubaddress.trim() : "";
+  const subaddress = trimmedExplicit
+    ? normalizeSubaddress(trimmedExplicit)
+    : embeddedTag;
+
+  return { email: baseEmail, subaddress };
+}
+
+/**
+ * Builds and validates a canonical `mailto:<local>[+<subaddress>]@<domain>` URI
+ * matching `about-core`'s `normalizeEmailSocialUrl` rules.
+ */
+export function buildCanonicalMailtoUrl(
+  rawEmail: string,
+  rawSubaddress = ""
+): {
+  isValid: boolean;
+  mailto?: string;
+  baseEmail?: string;
+  subaddress?: string;
+  error?: string;
+  invalidField?: "email" | "subaddress";
+} {
+  const stripped = stripMailtoPrefix(rawEmail);
+  if (!stripped) {
+    return { isValid: false, error: "Email address is required.", invalidField: "email" };
+  }
+  if (CONTROL_OR_WHITESPACE_RE.test(stripped)) {
+    return {
+      isValid: false,
+      error: "Email address cannot contain spaces or control characters.",
+      invalidField: "email",
+    };
+  }
+
+  const atIdx = stripped.indexOf("@");
+  if (atIdx <= 0 || atIdx !== stripped.lastIndexOf("@")) {
+    return {
+      isValid: false,
+      error: "Enter a valid email address.",
+      invalidField: "email",
+    };
+  }
+
+  const rawLocal = stripped.slice(0, atIdx);
+  const domain = stripped.slice(atIdx + 1);
+  if (!domain || !domain.includes(".") || domain.startsWith(".") || domain.endsWith(".")) {
+    return {
+      isValid: false,
+      error: "Enter a valid email address.",
+      invalidField: "email",
+    };
+  }
+
+  const plusIdx = rawLocal.indexOf("+");
+  const baseLocal = plusIdx !== -1 ? rawLocal.slice(0, plusIdx) : rawLocal;
+  const embeddedTag = plusIdx !== -1 ? rawLocal.slice(plusIdx + 1) : "";
+
+  if (!baseLocal || !SIMPLE_EMAIL_RE.test(`${baseLocal}@${domain}`)) {
+    return {
+      isValid: false,
+      error: "Enter a valid email address.",
+      invalidField: "email",
+    };
+  }
+
+  const explicitSub = normalizeSubaddress(rawSubaddress);
+  const finalSub = explicitSub || embeddedTag;
+
+  if (finalSub) {
+    if (finalSub.length > SOCIAL_SUBADDRESS_MAX_LENGTH) {
+      return {
+        isValid: false,
+        error: `Subaddress must be at most ${SOCIAL_SUBADDRESS_MAX_LENGTH} characters.`,
+        invalidField: "subaddress",
+      };
+    }
+    if (!SUBADDRESS_RE.test(finalSub)) {
+      return {
+        isValid: false,
+        error:
+          "Subaddress may only contain letters, numbers, '.', '_', or '-' (no spaces, '@', or extra '+').",
+        invalidField: "subaddress",
+      };
+    }
+  }
+
+  const baseEmail = `${baseLocal}@${domain}`;
+  const mailto = finalSub
+    ? `mailto:${baseLocal}+${finalSub}@${domain}`
+    : `mailto:${baseEmail}`;
+
+  if (mailto.length > SOCIAL_URL_MAX_LENGTH) {
+    return {
+      isValid: false,
+      error: `Email URI must be at most ${SOCIAL_URL_MAX_LENGTH} characters.`,
+      invalidField: "email",
+    };
+  }
+
+  return {
+    isValid: true,
+    mailto,
+    baseEmail,
+    subaddress: finalSub,
+  };
+}
+
+/**
+ * Formats a live `mailto:` preview string without blocking partial input while typing.
+ */
+export function formatMailtoPreview(rawEmail: string, rawSubaddress = ""): string {
+  const result = buildCanonicalMailtoUrl(rawEmail, rawSubaddress);
+  if (result.isValid && result.mailto) {
+    return result.mailto;
+  }
+  const cleaned = stripMailtoPrefix(rawEmail);
+  if (!cleaned) return "";
+  const atIdx = cleaned.indexOf("@");
+  const tag = normalizeSubaddress(rawSubaddress);
+  if (atIdx > 0) {
+    const local = cleaned.slice(0, atIdx).split("+")[0];
+    const domain = cleaned.slice(atIdx + 1);
+    return tag ? `mailto:${local}+${tag}@${domain}` : `mailto:${local}@${domain}`;
+  }
+  return tag ? `mailto:${cleaned}+${tag}` : `mailto:${cleaned}`;
+}
+
+/**
+ * Strict validator for non-`email` social link URLs (`http://` or `https://` only).
+ */
+export function isValidHttpUrl(rawUrl: string | null | undefined): boolean {
+  if (!rawUrl || typeof rawUrl !== "string") return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > SOCIAL_URL_MAX_LENGTH) return false;
+  if (CONTROL_OR_WHITESPACE_RE.test(trimmed)) return false;
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      Boolean(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validates social URLs for list `<a href>` rendering:
+ * - Strict `http://` or `https://`
+ * - Valid `mailto:` address
  */
 export function isValidSocialUrl(rawUrl: string | null | undefined): boolean {
   if (!rawUrl || typeof rawUrl !== "string") return false;
@@ -67,11 +271,12 @@ export function isValidSocialUrl(rawUrl: string | null | undefined): boolean {
   if (!trimmed || trimmed.length > SOCIAL_URL_MAX_LENGTH) return false;
   if (CONTROL_OR_WHITESPACE_RE.test(trimmed)) return false;
 
+  if (/^https?:\/\//i.test(trimmed)) {
+    return isValidHttpUrl(trimmed);
+  }
+
   try {
     const parsed = new URL(trimmed);
-    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return /^https?:\/\//i.test(trimmed) && Boolean(parsed.hostname);
-    }
     if (parsed.protocol === "mailto:") {
       const address = trimmed.slice("mailto:".length).split("?")[0]?.trim() ?? "";
       return address.length > 0 && SIMPLE_EMAIL_RE.test(address);
@@ -113,6 +318,47 @@ export function validateSocialLinkForm(
     };
   }
 
+  const orderRaw = values.order.trim();
+  const parsedOrder = orderRaw === "" ? 0 : Number(orderRaw);
+  if (!Number.isInteger(parsedOrder)) {
+    return {
+      isValid: false,
+      error: "Order must be a whole integer.",
+      invalidField: "order",
+    };
+  }
+
+  if (isEmailPlatform(platform)) {
+    const emailSource =
+      values.email !== undefined ? values.email : values.url;
+    const mailtoResult = buildCanonicalMailtoUrl(
+      emailSource,
+      values.subaddress ?? ""
+    );
+    if (!mailtoResult.isValid || !mailtoResult.mailto) {
+      return {
+        isValid: false,
+        error: mailtoResult.error ?? "Enter a valid email address.",
+        invalidField: mailtoResult.invalidField ?? "email",
+      };
+    }
+
+    return {
+      isValid: true,
+      error: null,
+      invalidField: null,
+      normalized: {
+        label,
+        platform,
+        icon: platform,
+        url: mailtoResult.mailto,
+        subaddress: mailtoResult.subaddress ?? "",
+        order: parsedOrder,
+        visible: Boolean(values.visible),
+      },
+    };
+  }
+
   const url = values.url.trim();
   if (!url) {
     return { isValid: false, error: "URL is required.", invalidField: "url" };
@@ -124,21 +370,11 @@ export function validateSocialLinkForm(
       invalidField: "url",
     };
   }
-  if (!isValidSocialUrl(url)) {
+  if (!isValidHttpUrl(url)) {
     return {
       isValid: false,
-      error: "URL must use http://, https://, or a valid mailto: address.",
+      error: "URL must start with http:// or https://.",
       invalidField: "url",
-    };
-  }
-
-  const orderRaw = values.order.trim();
-  const parsedOrder = orderRaw === "" ? 0 : Number(orderRaw);
-  if (!Number.isInteger(parsedOrder)) {
-    return {
-      isValid: false,
-      error: "Order must be a whole integer.",
-      invalidField: "order",
     };
   }
 
@@ -187,10 +423,6 @@ export function formatConnectDate(iso: string | null | undefined): string {
   const hh = String(date.getUTCHours()).padStart(2, "0");
   const mm = String(date.getUTCMinutes()).padStart(2, "0");
   return `${y}-${m}-${d} ${hh}:${mm} UTC`;
-}
-
-export function formatMessageReplyHref(email: string): string {
-  return `mailto:${encodeURIComponent(email.trim())}`;
 }
 
 export function isPresetPlatform(value: string): value is SocialPlatformPreset {

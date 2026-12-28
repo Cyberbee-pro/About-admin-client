@@ -4,13 +4,19 @@ import React, { useMemo, useState } from "react";
 import { AsciiLoader } from "@/components/AsciiLoader";
 import { SiteSocialLink } from "@/lib/api/types";
 import {
+  formatMailtoPreview,
+  isEmailPlatform,
   isPresetPlatform,
   isValidSocialUrl,
+  normalizeSubaddress,
+  parseEmailSocialValue,
   resolveSocialId,
   SOCIAL_LABEL_MAX_LENGTH,
   SOCIAL_PLATFORM_MAX_LENGTH,
   SOCIAL_PLATFORM_OPTIONS,
+  SOCIAL_SUBADDRESS_MAX_LENGTH,
   SOCIAL_URL_MAX_LENGTH,
+  stripMailtoPrefix,
   validateSocialLinkForm,
 } from "../utils";
 
@@ -19,6 +25,7 @@ export interface SocialLinkSubmitPayload {
   platform: string;
   icon: string;
   url: string;
+  subaddress?: string;
   order: number;
   visible: boolean;
 }
@@ -62,21 +69,64 @@ export function SocialLinksPanel({
     return { choice: "custom", custom: rawPlatform };
   }, [editingSocial]);
 
+  const initialIsEmail = isEmailPlatform(editingSocial?.platform);
+  const initialEmailState = useMemo(
+    () =>
+      initialIsEmail
+        ? parseEmailSocialValue(editingSocial?.url, editingSocial?.subaddress)
+        : { email: "", subaddress: "" },
+    [initialIsEmail, editingSocial?.url, editingSocial?.subaddress]
+  );
+
   const [label, setLabel] = useState(editingSocial?.label ?? "");
   const [platformChoice, setPlatformChoice] = useState(initialPresetState.choice);
   const [customPlatform, setCustomPlatform] = useState(initialPresetState.custom);
-  const [url, setUrl] = useState(editingSocial?.url ?? "");
+  const [url, setUrl] = useState(initialIsEmail ? "" : editingSocial?.url ?? "");
+  const [email, setEmail] = useState(initialEmailState.email);
+  const [subaddress, setSubaddress] = useState(initialEmailState.subaddress);
   const [order, setOrder] = useState(
     editingSocial !== null ? String(editingSocial.order ?? 0) : "0"
   );
   const [visible, setVisible] = useState(editingSocial?.visible ?? true);
   const [formError, setFormError] = useState<string | null>(null);
   const [invalidField, setInvalidField] = useState<
-    "label" | "platform" | "url" | "order" | null
+    "label" | "platform" | "url" | "email" | "subaddress" | "order" | null
   >(null);
 
   const effectivePlatform =
     platformChoice === "custom" ? customPlatform : platformChoice;
+  const emailMode = isEmailPlatform(effectivePlatform);
+  const mailtoPreview = emailMode ? formatMailtoPreview(email, subaddress) : "";
+
+  const isFormDirty = useMemo(() => {
+    const baselineLabel = editingSocial?.label ?? "";
+    const baselinePlatform = editingSocial?.platform ?? "github";
+    const baselineOrder = editingSocial !== null ? String(editingSocial.order ?? 0) : "0";
+    const baselineVisible = editingSocial?.visible ?? true;
+    const baselineUrl = initialIsEmail ? "" : editingSocial?.url ?? "";
+    return (
+      label !== baselineLabel ||
+      effectivePlatform !== baselinePlatform ||
+      order !== baselineOrder ||
+      visible !== baselineVisible ||
+      (emailMode
+        ? email !== initialEmailState.email || subaddress !== initialEmailState.subaddress
+        : url !== baselineUrl)
+    );
+  }, [
+    editingSocial,
+    initialIsEmail,
+    initialEmailState.email,
+    initialEmailState.subaddress,
+    label,
+    effectivePlatform,
+    order,
+    visible,
+    emailMode,
+    email,
+    subaddress,
+    url,
+  ]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -87,6 +137,8 @@ export function SocialLinksPanel({
       label,
       platform: effectivePlatform,
       url,
+      email,
+      subaddress,
       order,
       visible,
     });
@@ -104,6 +156,8 @@ export function SocialLinksPanel({
         setPlatformChoice("github");
         setCustomPlatform("");
         setUrl("");
+        setEmail("");
+        setSubaddress("");
         setOrder("0");
         setVisible(true);
       }
@@ -124,6 +178,7 @@ export function SocialLinksPanel({
         noValidate
         data-ascii="skip"
         data-testid="social-link-form"
+        data-dirty={isFormDirty ? "true" : "false"}
         className="font-exo2 text-white space-y-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -184,7 +239,12 @@ export function SocialLinksPanel({
               value={platformChoice}
               onChange={(e) => {
                 setPlatformChoice(e.target.value);
-                if (invalidField === "platform") {
+                if (
+                  invalidField === "platform" ||
+                  invalidField === "url" ||
+                  invalidField === "email" ||
+                  invalidField === "subaddress"
+                ) {
                   setInvalidField(null);
                   setFormError(null);
                 }
@@ -224,33 +284,118 @@ export function SocialLinksPanel({
             )}
           </div>
 
-          {/* URL */}
-          <div className="flex items-baseline gap-2">
-            <label
-              htmlFor="connect-social-url"
-              className="shrink-0 tracking-wide font-normal"
-            >
-              URL:
-            </label>
-            <input
-              id="connect-social-url"
-              type="text"
-              maxLength={SOCIAL_URL_MAX_LENGTH}
-              value={url}
-              onChange={(e) => {
-                setUrl(e.target.value);
-                if (invalidField === "url") {
-                  setInvalidField(null);
-                  setFormError(null);
-                }
-              }}
-              disabled={isSubmitting}
-              placeholder="https://... or mailto:..."
-              aria-invalid={invalidField === "url" ? true : undefined}
-              aria-describedby={formError ? "connect-social-error" : undefined}
-              className="bg-transparent border-b border-white text-white font-mono text-xs sm:text-sm px-1 py-0.5 focus:outline-none focus:border-eva-teal w-full max-w-md transition-colors placeholder:text-white/30"
-            />
-          </div>
+          {/* Email + Subaddress (+tag) when platform === "email", otherwise strict HTTP(S) URL */}
+          {emailMode ? (
+            <div className="space-y-2.5">
+              <div className="flex items-baseline gap-2">
+                <label
+                  htmlFor="connect-social-email"
+                  className="shrink-0 tracking-wide font-normal"
+                >
+                  Email:
+                </label>
+                <input
+                  id="connect-social-email"
+                  type="text"
+                  inputMode="email"
+                  maxLength={SOCIAL_URL_MAX_LENGTH}
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (invalidField === "email") {
+                      setInvalidField(null);
+                      setFormError(null);
+                    }
+                  }}
+                  onBlur={() => {
+                    const stripped = stripMailtoPrefix(email);
+                    if (stripped !== email) {
+                      setEmail(stripped);
+                    }
+                  }}
+                  disabled={isSubmitting}
+                  placeholder="name@example.com"
+                  aria-invalid={invalidField === "email" ? true : undefined}
+                  aria-describedby={formError ? "connect-social-error" : undefined}
+                  className="bg-transparent border-b border-white text-white font-mono text-xs sm:text-sm px-1 py-0.5 focus:outline-none focus:border-eva-teal w-full max-w-md transition-colors placeholder:text-white/30"
+                />
+              </div>
+
+              <div className="flex items-baseline gap-2">
+                <label
+                  htmlFor="connect-social-subaddress"
+                  className="shrink-0 tracking-wide font-normal"
+                >
+                  Subaddress (+tag):
+                </label>
+                <input
+                  id="connect-social-subaddress"
+                  type="text"
+                  maxLength={SOCIAL_SUBADDRESS_MAX_LENGTH + 1}
+                  value={subaddress}
+                  onChange={(e) => {
+                    setSubaddress(e.target.value);
+                    if (invalidField === "subaddress") {
+                      setInvalidField(null);
+                      setFormError(null);
+                    }
+                  }}
+                  onBlur={() => {
+                    const cleaned = normalizeSubaddress(subaddress);
+                    if (cleaned !== subaddress) {
+                      setSubaddress(cleaned);
+                    }
+                  }}
+                  disabled={isSubmitting}
+                  placeholder="approach"
+                  aria-invalid={invalidField === "subaddress" ? true : undefined}
+                  aria-describedby={formError ? "connect-social-error" : undefined}
+                  className="bg-transparent border-b border-white text-white font-mono text-xs sm:text-sm px-1 py-0.5 focus:outline-none focus:border-eva-teal w-full max-w-xs transition-colors placeholder:text-white/30"
+                />
+              </div>
+
+              <div
+                data-testid="email-mailto-preview"
+                className="font-mono text-[11px] text-eva-text-muted break-all"
+              >
+                {mailtoPreview ? (
+                  <>
+                    <span>Preview: </span>
+                    <span className="text-eva-teal">{mailtoPreview}</span>
+                  </>
+                ) : (
+                  <span>Preview: mailto:name@example.com</span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-baseline gap-2">
+              <label
+                htmlFor="connect-social-url"
+                className="shrink-0 tracking-wide font-normal"
+              >
+                URL:
+              </label>
+              <input
+                id="connect-social-url"
+                type="text"
+                maxLength={SOCIAL_URL_MAX_LENGTH}
+                value={url}
+                onChange={(e) => {
+                  setUrl(e.target.value);
+                  if (invalidField === "url") {
+                    setInvalidField(null);
+                    setFormError(null);
+                  }
+                }}
+                disabled={isSubmitting}
+                placeholder="https://..."
+                aria-invalid={invalidField === "url" ? true : undefined}
+                aria-describedby={formError ? "connect-social-error" : undefined}
+                className="bg-transparent border-b border-white text-white font-mono text-xs sm:text-sm px-1 py-0.5 focus:outline-none focus:border-eva-teal w-full max-w-md transition-colors placeholder:text-white/30"
+              />
+            </div>
+          )}
 
           {/* Order + Visible */}
           <div className="flex flex-wrap items-center gap-6">
