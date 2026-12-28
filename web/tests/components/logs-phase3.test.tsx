@@ -799,6 +799,37 @@ describe("Phase 3 — Compact Circuit View, @floating-ui/react Tooltip & Cross-M
         container.querySelector('[data-testid="circuit-month-2026-02"]')?.getAttribute("data-columns"),
         "3"
       );
+
+      // Re-expand 2026-01, then double-click during collapse -> cancels pending collapse and stays expanded
+      await act(async () => {
+        janBtnAfter.dispatchEvent({ type: "click" });
+      });
+      assert.equal(
+        container.querySelector('[data-testid="circuit-month-2026-01"]')?.getAttribute("data-columns"),
+        "4"
+      );
+      await act(async () => {
+        janBtnAfter.dispatchEvent({ type: "click" });
+      });
+      assert.equal(
+        container.querySelector('[data-testid="circuit-month-2026-01"]')?.getAttribute("data-collapsing"),
+        "true"
+      );
+      await act(async () => {
+        janBtnAfter.dispatchEvent({ type: "click" });
+      });
+      assert.equal(
+        container.querySelector('[data-testid="circuit-month-2026-01"]')?.getAttribute("data-collapsing"),
+        null
+      );
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 320));
+      });
+      assert.equal(
+        container.querySelector('[data-testid="circuit-month-2026-01"]')?.getAttribute("data-columns"),
+        "4",
+        "second click during collapse must return immediately and keep month expanded"
+      );
     } finally {
       await act(async () => {
         root.unmount();

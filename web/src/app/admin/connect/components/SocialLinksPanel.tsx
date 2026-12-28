@@ -430,10 +430,15 @@ export function SocialLinksPanel({
                     </button>
                     <button
                       type="button"
-                      disabled={isBusy || isSubmitting}
+                      disabled={isBusy || isSubmitting || editingId === id}
+                      title={
+                        editingId === id
+                          ? "Finish or cancel editing before changing visibility"
+                          : undefined
+                      }
                       onClick={() => void onToggleVisible(item)}
                       aria-label={`${item.visible ? "Hide" : "Show"} ${item.label}`}
-                      className={`border px-2.5 py-1 text-[11px] uppercase cursor-pointer disabled:opacity-50 ${
+                      className={`border px-2.5 py-1 text-[11px] uppercase cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                         item.visible
                           ? "bg-eva-orange/90 hover:bg-eva-orange border-eva-amber text-eva-black font-semibold"
                           : "bg-eva-lime/90 hover:bg-eva-lime border-eva-lime-bright text-eva-black font-semibold"

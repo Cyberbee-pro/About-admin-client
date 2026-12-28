@@ -138,6 +138,7 @@ export function LogsCompactCircuitView({
       window.clearTimeout(existingTimer);
       delete collapseTimersRef.current[monthKey];
       setCollapsingBursts((prev) => omitKey(prev, monthKey));
+      return;
     }
 
     if (!currentlyExpanded) {

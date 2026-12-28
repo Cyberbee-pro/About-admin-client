@@ -123,11 +123,12 @@ import kotlinx.serialization.SerialName
 data class Certificate(
     @SerialName("_id") val id: String,
     val title: String,
-    val description: String = "",
+    val description: String,
     val link: String? = null,
     val mediaUrl: String,
     val organization: String,
     val weight: Int = 0,
+    val featured: Boolean = false,
     val createdAt: String? = null,
     val updatedAt: String? = null
 )

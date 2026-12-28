@@ -262,11 +262,23 @@ describe("Connect Validation & Error Classification Helpers", () => {
     assert.equal(isValidSocialUrl("https://github.com/cyberbee"), true);
     assert.equal(isValidSocialUrl("http://example.com"), true);
     assert.equal(isValidSocialUrl("mailto:pilot@example.com"), true);
+    assert.equal(isValidSocialUrl("https:example.org"), false);
+    assert.equal(isValidSocialUrl("http:example.org"), false);
     assert.equal(isValidSocialUrl("javascript:alert(1)"), false);
     assert.equal(isValidSocialUrl("data:text/html,hi"), false);
     assert.equal(isValidSocialUrl("mailto:not-an-email"), false);
     assert.equal(isValidSocialUrl("https://example.com/has space"), false);
     assert.equal(isValidSocialUrl(`https://example.com/${"a".repeat(500)}`), false);
+    assert.equal(
+      validateSocialLinkForm({
+        label: "Missing Slashes",
+        platform: "website",
+        url: "https:example.org",
+        order: "0",
+        visible: true,
+      }).invalidField,
+      "url"
+    );
   });
 
   test("validateSocialLinkForm syncs icon with platform and enforces Section 7.9 limits", () => {
