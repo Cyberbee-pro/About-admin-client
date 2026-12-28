@@ -61,20 +61,52 @@ export function isEmailPlatform(platform: string | null | undefined): boolean {
   return (platform ?? "").trim().toLowerCase() === "email";
 }
 
+interface ParsedMailtoInput {
+  address: string;
+  hasMailtoPrefix: boolean;
+  isMalformedPercent: boolean;
+}
+
+function parseMailtoInput(raw: string): ParsedMailtoInput {
+  const trimmed = raw.trim();
+  const hasMailtoPrefix = /^mailto:/i.test(trimmed);
+  if (!hasMailtoPrefix) {
+    return {
+      address: trimmed,
+      hasMailtoPrefix: false,
+      isMalformedPercent: false,
+    };
+  }
+
+  let withoutScheme = trimmed.slice("mailto:".length);
+  const queryIdx = withoutScheme.indexOf("?");
+  if (queryIdx !== -1) {
+    withoutScheme = withoutScheme.slice(0, queryIdx);
+  }
+  const encodedAddress = withoutScheme.trim();
+  try {
+    return {
+      address: decodeURIComponent(encodedAddress),
+      hasMailtoPrefix: true,
+      isMalformedPercent: false,
+    };
+  } catch {
+    return {
+      address: encodedAddress,
+      hasMailtoPrefix: true,
+      isMalformedPercent: true,
+    };
+  }
+}
+
 /**
  * Strips a leading `mailto:` prefix (case-insensitive) and any trailing `?query`
- * while preserving dots and characters in the email address.
+ * (only when a `mailto:` scheme is present), percent-decoding `mailto:` addresses
+ * once without mutating raw email inputs or throwing on malformed `%` sequences.
  */
 export function stripMailtoPrefix(raw: string): string {
-  let cleaned = raw.trim();
-  if (/^mailto:/i.test(cleaned)) {
-    cleaned = cleaned.slice("mailto:".length);
-  }
-  const queryIdx = cleaned.indexOf("?");
-  if (queryIdx !== -1) {
-    cleaned = cleaned.slice(0, queryIdx);
-  }
-  return cleaned.trim();
+  const parsed = parseMailtoInput(raw);
+  return parsed.address;
 }
 
 /**
@@ -87,13 +119,17 @@ export function normalizeSubaddress(raw: string): string {
 
 /**
  * Parses an existing email social link (`url` + optional `subaddress`) into
- * separate base email (dots preserved) and subaddress inputs for Edit initialization.
+ * separate decoded base email (dots preserved) and subaddress inputs for Edit initialization.
  */
 export function parseEmailSocialValue(
   rawUrl: string | undefined,
   explicitSubaddress?: string
 ): { email: string; subaddress: string } {
-  const stripped = stripMailtoPrefix(rawUrl ?? "");
+  const parsed = parseMailtoInput(rawUrl ?? "");
+  if (parsed.isMalformedPercent) {
+    return { email: "", subaddress: "" };
+  }
+  const stripped = parsed.address;
   const atIdx = stripped.indexOf("@");
   let baseEmail = stripped;
   let embeddedTag = "";
@@ -120,8 +156,9 @@ export function parseEmailSocialValue(
 }
 
 /**
- * Builds and validates a canonical `mailto:<local>[+<subaddress>]@<domain>` URI
- * matching `about-core`'s `normalizeEmailSocialUrl` rules.
+ * Builds and validates a canonical RFC 6068 `mailto:<local>[+<subaddress>]@<domain>` URI
+ * matching `about-core`'s `normalizeEmailSocialUrl` rules. Distinguishes raw email input
+ * from existing `mailto:` URIs so reserved characters are percent-encoded exactly once.
  */
 export function buildCanonicalMailtoUrl(
   rawEmail: string,
@@ -134,7 +171,16 @@ export function buildCanonicalMailtoUrl(
   error?: string;
   invalidField?: "email" | "subaddress";
 } {
-  const stripped = stripMailtoPrefix(rawEmail);
+  const parsedInput = parseMailtoInput(rawEmail);
+  if (parsedInput.isMalformedPercent) {
+    return {
+      isValid: false,
+      error: "Email URI contains an invalid percent-encoding sequence.",
+      invalidField: "email",
+    };
+  }
+
+  const stripped = parsedInput.address;
   if (!stripped) {
     return { isValid: false, error: "Email address is required.", invalidField: "email" };
   }
@@ -199,9 +245,10 @@ export function buildCanonicalMailtoUrl(
   }
 
   const baseEmail = `${baseLocal}@${domain}`;
+  const encodedBaseLocal = encodeURIComponent(baseLocal);
   const mailto = finalSub
-    ? `mailto:${baseLocal}+${finalSub}@${domain}`
-    : `mailto:${baseEmail}`;
+    ? `mailto:${encodedBaseLocal}+${encodeURIComponent(finalSub)}@${domain}`
+    : `mailto:${encodedBaseLocal}@${domain}`;
 
   if (mailto.length > SOCIAL_URL_MAX_LENGTH) {
     return {
@@ -227,16 +274,24 @@ export function formatMailtoPreview(rawEmail: string, rawSubaddress = ""): strin
   if (result.isValid && result.mailto) {
     return result.mailto;
   }
-  const cleaned = stripMailtoPrefix(rawEmail);
+  const parsed = parseMailtoInput(rawEmail);
+  if (parsed.isMalformedPercent) return "";
+  const cleaned = parsed.address;
   if (!cleaned) return "";
   const atIdx = cleaned.indexOf("@");
   const tag = normalizeSubaddress(rawSubaddress);
   if (atIdx > 0) {
     const local = cleaned.slice(0, atIdx).split("+")[0];
     const domain = cleaned.slice(atIdx + 1);
-    return tag ? `mailto:${local}+${tag}@${domain}` : `mailto:${local}@${domain}`;
+    const encodedLocal = encodeURIComponent(local);
+    return tag
+      ? `mailto:${encodedLocal}+${encodeURIComponent(tag)}@${domain}`
+      : `mailto:${encodedLocal}@${domain}`;
   }
-  return tag ? `mailto:${cleaned}+${tag}` : `mailto:${cleaned}`;
+  const encodedPartial = encodeURIComponent(cleaned);
+  return tag
+    ? `mailto:${encodedPartial}+${encodeURIComponent(tag)}`
+    : `mailto:${encodedPartial}`;
 }
 
 /**

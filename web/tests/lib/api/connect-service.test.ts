@@ -281,6 +281,54 @@ describe("Connect Validation & Error Classification Helpers", () => {
     );
   });
 
+  test("RFC 6068 percent-encodes reserved local-part chars without double-encoding mailto inputs", () => {
+    // Raw addresses with reserved characters
+    const hashRaw = buildCanonicalMailtoUrl("first#last@example.com");
+    assert.equal(hashRaw.isValid, true);
+    assert.equal(hashRaw.mailto, "mailto:first%23last@example.com");
+
+    const hashWithSub = buildCanonicalMailtoUrl("first#last@example.com", "approach");
+    assert.equal(hashWithSub.isValid, true);
+    assert.equal(hashWithSub.mailto, "mailto:first%23last+approach@example.com");
+
+    const queryRaw = buildCanonicalMailtoUrl("alice?jobs@example.com");
+    assert.equal(queryRaw.isValid, true);
+    assert.equal(queryRaw.mailto, "mailto:alice%3Fjobs@example.com");
+
+    const percentRaw = buildCanonicalMailtoUrl("a%b@example.com");
+    assert.equal(percentRaw.isValid, true);
+    assert.equal(percentRaw.mailto, "mailto:a%25b@example.com");
+
+    // Existing encoded mailto URIs round-trip cleanly without double encoding
+    const encodedHash = buildCanonicalMailtoUrl("mailto:first%23last@example.com");
+    assert.equal(encodedHash.isValid, true);
+    assert.equal(encodedHash.mailto, "mailto:first%23last@example.com");
+    assert.equal(encodedHash.mailto?.includes("%2523"), false);
+
+    const encodedQuerySub = buildCanonicalMailtoUrl("mailto:alice%3Fjobs+hiring@example.com");
+    assert.equal(encodedQuerySub.isValid, true);
+    assert.equal(encodedQuerySub.mailto, "mailto:alice%3Fjobs+hiring@example.com");
+    assert.equal(encodedQuerySub.mailto?.includes("%253F"), false);
+
+    assert.deepEqual(
+      parseEmailSocialValue("mailto:first%23last@example.com"),
+      { email: "first#last@example.com", subaddress: "" }
+    );
+    assert.deepEqual(
+      parseEmailSocialValue("mailto:alice%3Fjobs+hiring@example.com"),
+      { email: "alice?jobs@example.com", subaddress: "hiring" }
+    );
+
+    // Malformed percent-escape in mailto: fails cleanly without throwing
+    const malformed = buildCanonicalMailtoUrl("mailto:bad%ZZ@example.com");
+    assert.equal(malformed.isValid, false);
+    assert.equal(malformed.invalidField, "email");
+    assert.deepEqual(
+      parseEmailSocialValue("mailto:bad%ZZ@example.com"),
+      { email: "", subaddress: "" }
+    );
+  });
+
   test("validateSocialLinkForm syncs icon with platform and enforces Section 7.9 limits", () => {
     const ok = validateSocialLinkForm({
       label: "GitHub",
