@@ -25,6 +25,7 @@ export interface EditCertificateDrawerProps {
       link?: string;
       organization?: string;
       weight?: number;
+      featured?: boolean;
       createdAt?: string;
     },
     mediaFile?: File | null
@@ -52,6 +53,7 @@ function EditCertificateDrawerContent({
   const [link, setLink] = useState(certificate.link || "");
   const [organization, setOrganization] = useState(certificate.organization || "");
   const [weight, setWeight] = useState(normalizeWeight(certificate.weight));
+  const [featured, setFeatured] = useState(Boolean(certificate.featured));
   const [createdAt, setCreatedAt] = useState(toDateInputValue(certificate.createdAt));
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,10 +67,11 @@ function EditCertificateDrawerContent({
       link !== (certificate.link || "") ||
       organization !== (certificate.organization || "") ||
       weight !== normalizeWeight(certificate.weight) ||
+      featured !== Boolean(certificate.featured) ||
       createdAt !== toDateInputValue(certificate.createdAt) ||
       mediaFile !== null
     );
-  }, [certificate, title, description, link, organization, weight, createdAt, mediaFile]);
+  }, [certificate, title, description, link, organization, weight, featured, createdAt, mediaFile]);
 
   const handleBeforeClose = useCallback((): boolean => {
     if (isSaving) return false; // Block closing while saving/uploading is active
@@ -90,6 +93,12 @@ function EditCertificateDrawerContent({
       return;
     }
 
+    const trimmedDescription = description.trim();
+    if (!trimmedDescription) {
+      setError("Description is required");
+      return;
+    }
+
     const trimmedOrg = organization.trim();
     if (!trimmedOrg) {
       setError("Organization is required");
@@ -107,10 +116,11 @@ function EditCertificateDrawerContent({
         certificate._id,
         {
           title: trimmedTitle,
-          description: description.trim(),
+          description: trimmedDescription,
           link: trimmedLink,
           organization: trimmedOrg,
           weight,
+          featured: Boolean(featured),
           createdAt: createdAt ? new Date(createdAt).toISOString() : undefined,
         },
         mediaFile
@@ -174,6 +184,7 @@ function EditCertificateDrawerContent({
                 onChange={(e) => setDescription(e.target.value)}
                 disabled={isSaving}
                 data-ascii="skip"
+                placeholder="Certificate description"
                 className="bg-transparent border-b border-white text-white font-mono text-xs sm:text-sm px-1 py-0.5 focus:outline-none focus:border-eva-teal w-full transition-colors"
               />
             </div>
@@ -211,16 +222,30 @@ function EditCertificateDrawerContent({
             </div>
 
             {/* Weight Select */}
-            <div className="flex items-baseline gap-2">
-              <label htmlFor="edit-cert-weight" className="shrink-0 tracking-wide font-normal">
-                weight:
+            <div className="flex flex-wrap items-center gap-6">
+              <div className="flex items-baseline gap-2">
+                <label htmlFor="edit-cert-weight" className="shrink-0 tracking-wide font-normal">
+                  weight:
+                </label>
+                <WeightSelect
+                  id="edit-cert-weight"
+                  value={weight}
+                  onChange={setWeight}
+                  disabled={isSaving}
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-white cursor-pointer">
+                <span>featured</span>
+                <input
+                  id="edit-cert-featured"
+                  type="checkbox"
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
+                  disabled={isSaving}
+                  className="accent-eva-teal w-4 h-4 cursor-pointer"
+                />
               </label>
-              <WeightSelect
-                id="edit-cert-weight"
-                value={weight}
-                onChange={setWeight}
-                disabled={isSaving}
-              />
             </div>
 
             {/* Created At Date */}

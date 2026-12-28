@@ -305,6 +305,7 @@ export interface Certificate {
   mediaUrl: string;
   organization: string;
   weight: number;
+  featured: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -316,10 +317,15 @@ export interface CreateCertificateInput {
   mediaUrl?: string;
   link?: string;
   weight?: number;
+  featured?: boolean;
   createdAt?: string;
 }
 
 export type UpdateCertificateInput = Partial<CreateCertificateInput>;
+
+export interface GetCertificatesParams {
+  featured?: boolean | "true" | "false";
+}
 
 export interface CertificateFiles {
   mediaUrl?: File | Blob;

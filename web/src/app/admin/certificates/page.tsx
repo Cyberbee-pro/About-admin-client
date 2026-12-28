@@ -82,6 +82,7 @@ export default function CertificatesPage() {
     link?: string;
     organization: string;
     weight: number;
+    featured: boolean;
     createdAt?: string;
     mediaFile: File | null;
   }) => {
@@ -96,6 +97,7 @@ export default function CertificatesPage() {
           link: data.link,
           organization: data.organization,
           weight: data.weight,
+          featured: data.featured,
           createdAt: data.createdAt,
         },
         data.mediaFile ? { mediaUrl: data.mediaFile } : undefined
@@ -147,6 +149,7 @@ export default function CertificatesPage() {
       link?: string;
       organization?: string;
       weight?: number;
+      featured?: boolean;
       createdAt?: string;
     },
     mediaFile?: File | null
@@ -162,13 +165,11 @@ export default function CertificatesPage() {
       );
 
       if (res && res.data) {
-        setCertificates((prev) =>
-          prev.map((c) => (c._id === id ? res.data : c))
-        );
         setStatusNotice({
           type: "success",
           message: `Certificate "${data.title || res.data.title}" updated.`,
         });
+        await loadCertificates();
       }
     } catch (err) {
       const errorMsg =
@@ -190,12 +191,12 @@ export default function CertificatesPage() {
 
     try {
       await deleteCertificate(deleteTarget._id);
-      setCertificates((prev) => prev.filter((c) => c._id !== deleteTarget._id));
       setStatusNotice({
         type: "success",
         message: `Certificate "${deleteTarget.title}" deleted.`,
       });
       setDeleteTarget(null);
+      await loadCertificates();
     } catch (err) {
       setStatusNotice({
         type: "error",

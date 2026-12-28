@@ -153,8 +153,8 @@ describe("Certificates Admin Module & Components", () => {
 
       // Handler matching CertificateUploadBox onKeyDown
       const handleKeyDown = (e: {
-        target: any;
-        currentTarget: any;
+        target: unknown;
+        currentTarget: unknown;
         key: string;
         preventDefault: () => void;
       }) => {
@@ -371,8 +371,8 @@ describe("Certificates Admin Module & Components", () => {
     });
 
     test("submit still calls the create handler with the same payload as before", async () => {
-      let receivedPayload: any = null;
-      const mockOnSubmit = async (data: any) => {
+      let receivedPayload: ReturnType<typeof prepareCertificateData> | null = null;
+      const mockOnSubmit = async (data: ReturnType<typeof prepareCertificateData>) => {
         receivedPayload = data;
       };
 
@@ -382,6 +382,7 @@ describe("Certificates Admin Module & Components", () => {
         link: "  https://www.cncf.io/verify/cks-456  ",
         organization: "  Cloud Native Computing Foundation  ",
         weight: 8,
+        featured: true,
         createdAt: "2025-10-24",
         mediaFile: null,
       };
@@ -389,52 +390,95 @@ describe("Certificates Admin Module & Components", () => {
       const payload = prepareCertificateData(rawInput);
       await mockOnSubmit(payload);
 
-      assert.equal(receivedPayload.title, "Certified Kubernetes Security Specialist");
-      assert.equal(receivedPayload.description, "Advanced security certification");
-      assert.equal(receivedPayload.link, "https://www.cncf.io/verify/cks-456");
-      assert.equal(receivedPayload.organization, "Cloud Native Computing Foundation");
-      assert.equal(receivedPayload.weight, 8);
-      assert.ok(receivedPayload.createdAt?.startsWith("2025-10-24"));
-      assert.equal(receivedPayload.mediaFile, null);
+      assert.ok(receivedPayload, "Payload must be passed to onSubmit");
+      const submitted = receivedPayload as ReturnType<typeof prepareCertificateData>;
+      assert.equal(submitted.title, "Certified Kubernetes Security Specialist");
+      assert.equal(submitted.description, "Advanced security certification");
+      assert.equal(submitted.link, "https://www.cncf.io/verify/cks-456");
+      assert.equal(submitted.organization, "Cloud Native Computing Foundation");
+      assert.equal(submitted.weight, 8);
+      assert.equal(submitted.featured, true);
+      assert.ok(submitted.createdAt?.startsWith("2025-10-24"));
+      assert.equal(submitted.mediaFile, null);
     });
 
     test("validates form fields and identifies the first invalid field", () => {
+      const dummyFile = new File(["img"], "cert.png", { type: "image/png" });
+
       // 1. Missing title
-      const res1 = validateCertificateForm({ title: "", organization: "AWS" });
+      const res1 = validateCertificateForm({
+        title: "",
+        description: "Desc",
+        organization: "AWS",
+        mediaFile: dummyFile,
+      });
       assert.equal(res1.isValid, false);
       assert.equal(res1.error, "Title is required");
       assert.equal(res1.invalidField, "title");
 
-      // 2. Missing organization
-      const res2 = validateCertificateForm({ title: "Solutions Architect", organization: "   " });
+      // 2. Missing description
+      const resDesc = validateCertificateForm({
+        title: "Solutions Architect",
+        description: "   ",
+        organization: "AWS",
+        mediaFile: dummyFile,
+      });
+      assert.equal(resDesc.isValid, false);
+      assert.equal(resDesc.error, "Description is required");
+      assert.equal(resDesc.invalidField, "description");
+
+      // 3. Missing organization
+      const res2 = validateCertificateForm({
+        title: "Solutions Architect",
+        description: "Desc",
+        organization: "   ",
+        mediaFile: dummyFile,
+      });
       assert.equal(res2.isValid, false);
       assert.equal(res2.error, "Organization is required");
       assert.equal(res2.invalidField, "organization");
 
-      // 3. Invalid credential URL
+      // 4. Invalid credential URL
       const res3 = validateCertificateForm({
         title: "Solutions Architect",
+        description: "Desc",
         organization: "AWS",
         link: "javascript:alert(1)",
+        mediaFile: dummyFile,
       });
       assert.equal(res3.isValid, false);
       assert.equal(res3.error, "Credential URL must start with http:// or https://");
       assert.equal(res3.invalidField, "link");
 
-      // 4. Valid payload with link
+      // 5. Missing mediaFile on Add
+      const resMedia = validateCertificateForm({
+        title: "Solutions Architect",
+        description: "Desc",
+        organization: "AWS",
+        mediaFile: null,
+      });
+      assert.equal(resMedia.isValid, false);
+      assert.equal(resMedia.error, "Certificate media is required");
+      assert.equal(resMedia.invalidField, "mediaFile");
+
+      // 6. Valid payload with link
       const res4 = validateCertificateForm({
         title: "Solutions Architect",
+        description: "Desc",
         organization: "AWS",
         link: "https://aws.amazon.com/verify/123",
+        mediaFile: dummyFile,
       });
       assert.equal(res4.isValid, true);
       assert.equal(res4.error, null);
       assert.equal(res4.invalidField, null);
 
-      // 5. Valid payload without optional link
+      // 7. Valid payload without optional link
       const res5 = validateCertificateForm({
         title: "Solutions Architect",
+        description: "Desc",
         organization: "AWS",
+        mediaFile: dummyFile,
       });
       assert.equal(res5.isValid, true);
       assert.equal(res5.error, null);
@@ -445,25 +489,27 @@ describe("Certificates Admin Module & Components", () => {
       let focused = false;
       let preventScrollOption = false;
       let scrollIntoViewCalled = false;
-      let scrollIntoViewOptions: any = null;
+      let scrollIntoViewOptions: ScrollIntoViewOptions | null = null;
 
       const mockElement = {
         focus: (options?: { preventScroll?: boolean }) => {
           focused = true;
           preventScrollOption = Boolean(options?.preventScroll);
         },
-        scrollIntoView: (options?: any) => {
+        scrollIntoView: (options?: ScrollIntoViewOptions) => {
           scrollIntoViewCalled = true;
-          scrollIntoViewOptions = options;
+          scrollIntoViewOptions = options ?? null;
         },
       };
 
       scrollFieldIntoViewAndFocus(mockElement as unknown as HTMLElement);
 
       assert.equal(scrollIntoViewCalled, true, "First invalid field must call scrollIntoView");
-      assert.equal(scrollIntoViewOptions.block, "center", "Must scroll element to center of view");
+      assert.ok(scrollIntoViewOptions, "Must pass ScrollIntoViewOptions");
+      const options = scrollIntoViewOptions as ScrollIntoViewOptions;
+      assert.equal(options.block, "center", "Must scroll element to center of view");
       assert.ok(
-        scrollIntoViewOptions.behavior === "smooth" || scrollIntoViewOptions.behavior === "auto",
+        options.behavior === "smooth" || options.behavior === "auto",
         "Scroll behavior must be smooth or auto"
       );
       assert.equal(focused, true, "First invalid field must be focused");
@@ -499,6 +545,7 @@ describe("Certificates Admin Module & Components", () => {
         link: "https://www.cncf.io/verify/123",
         mediaUrl: "https://res.cloudinary.com/demo/cka.png",
         weight: 1,
+        featured: true,
         createdAt: "2025-10-15T00:00:00.000Z",
       },
       {
@@ -509,6 +556,7 @@ describe("Certificates Admin Module & Components", () => {
         link: "javascript:alert('malicious')", // Invalid scheme
         mediaUrl: "",
         weight: 2,
+        featured: false,
         createdAt: "2024-05-20T00:00:00.000Z",
       },
     ];
@@ -568,6 +616,7 @@ describe("Certificates Admin Module & Components", () => {
         organization: "Org",
         link: "",
         weight: 1,
+        featured: false,
         mediaUrl: "https://example.com/cert.png",
         createdAt: "2025-10-15T00:00:00.000Z",
       };
@@ -583,6 +632,45 @@ describe("Certificates Admin Module & Components", () => {
       assert.ok(html.includes("title=\"No credential URL provided\""), "Must render disabled placeholder icon");
       assert.ok(!html.includes("href=\"\""), "Must not render anchor tag with empty href");
     });
+
+    test("renders duplicate 'Certificate of participation' cards distinctly with featured badge only on featured records", () => {
+      const duplicates: Certificate[] = [
+        {
+          _id: "dup-1",
+          title: "Certificate of participation",
+          description: "Hackathon A",
+          organization: "Org Alpha",
+          mediaUrl: "https://res.cloudinary.com/demo/dup1.png",
+          weight: 1,
+          featured: true,
+          createdAt: "2025-01-10T00:00:00.000Z",
+        },
+        {
+          _id: "dup-2",
+          title: "Certificate of participation",
+          description: "Hackathon B",
+          organization: "Org Beta",
+          mediaUrl: "https://res.cloudinary.com/demo/dup2.png",
+          weight: 2,
+          featured: false,
+          createdAt: "2025-02-10T00:00:00.000Z",
+        },
+      ];
+
+      const html = renderToString(
+        React.createElement(CertificatesGrid, {
+          certificates: duplicates,
+          onEdit: () => {},
+          onDelete: () => {},
+        })
+      );
+
+      assert.ok((html.match(/Certificate of participation/g)?.length ?? 0) >= 2);
+      assert.ok(html.includes("Org Alpha"));
+      assert.ok(html.includes("Org Beta"));
+      assert.equal(html.match(/★ featured/g)?.length, 1, "Only the featured duplicate should show ★ featured badge");
+      assert.ok(!html.includes("Legacy"), "Must not render a Legacy badge");
+    });
   });
 
   describe("EditCertificateDrawer Component", () => {
@@ -593,6 +681,7 @@ describe("Certificates Admin Module & Components", () => {
       link: "https://google.accredible.com/123",
       organization: "Google Cloud",
       weight: 3,
+      featured: true,
       mediaUrl: "https://res.cloudinary.com/demo/gcp.png",
       createdAt: "2025-06-12T00:00:00.000Z",
     };
@@ -619,6 +708,8 @@ describe("Certificates Admin Module & Components", () => {
       assert.ok(html.includes("value=\"https://google.accredible.com/123\""), "Must pre-fill credential url");
       assert.ok(html.includes("value=\"Google Cloud\""), "Must pre-fill organization");
       assert.ok(html.includes("value=\"2025-06-12\""), "Must pre-fill created At date");
+      assert.ok(html.includes('id="edit-cert-featured"') && html.includes('checked=""'), "Must initialize featured checkbox from record");
+      assert.ok(html.includes("accent-eva-teal"), "Must reuse Projects featured checkbox token");
       assert.ok(html.includes("bg-[#e6770b]"), "Must render orange upload box in drawer");
       assert.ok(html.includes("Save"), "Must render blue Save button");
       assert.ok(html.includes("haz_strip.svg"), "Must render hazard stripe band along bottom edge");
@@ -685,6 +776,9 @@ describe("Certificates Admin Module & Components", () => {
 
       assert.ok(html.includes("certificates-pattern-waves"), "Must render PatternWaves WebGL background");
       assert.ok(html.includes("Add Certificate. . . ."), "Must render Add Certificate section");
+      assert.ok(html.includes("Certificate description"), "Must use required Certificate description placeholder");
+      assert.ok(!html.includes("Optional description"), "Must not say Optional description");
+      assert.ok(html.includes('id="add-cert-featured"') && !html.includes('id="add-cert-featured" type="checkbox" checked=""'), "Add featured checkbox defaults unchecked");
       assert.ok(html.includes("Past Certificates"), "Must render Past Certificates section");
       assert.ok(html.includes("haz_strip.svg"), "Must render hazard stripe footer");
       assert.ok(html.includes("sticky bottom-0"), "Hazard stripe footer must be sticky at bottom-0");

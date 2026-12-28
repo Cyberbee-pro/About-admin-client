@@ -12,6 +12,7 @@ export interface AddCertificateFormProps {
     link?: string;
     organization: string;
     weight: number;
+    featured: boolean;
     createdAt?: string;
     mediaFile: File | null;
   }) => Promise<void>;
@@ -22,10 +23,11 @@ export interface AddCertificateFormProps {
     link?: string;
     organization?: string;
     weight?: number;
+    featured?: boolean;
     createdAt?: string;
   };
   initialError?: string | null;
-  initialInvalidField?: "title" | "organization" | "link" | null;
+  initialInvalidField?: "title" | "description" | "organization" | "link" | "mediaFile" | null;
 }
 
 export function prepareCertificateData(data: {
@@ -34,6 +36,7 @@ export function prepareCertificateData(data: {
   link?: string;
   organization: string;
   weight: number;
+  featured?: boolean;
   createdAt?: string;
   mediaFile: File | null;
 }) {
@@ -43,6 +46,7 @@ export function prepareCertificateData(data: {
     link: data.link ? data.link.trim() : undefined,
     organization: data.organization.trim(),
     weight: data.weight,
+    featured: Boolean(data.featured),
     createdAt: data.createdAt ? new Date(data.createdAt).toISOString() : undefined,
     mediaFile: data.mediaFile,
   };
@@ -50,16 +54,27 @@ export function prepareCertificateData(data: {
 
 export function validateCertificateForm(data: {
   title: string;
+  description?: string;
   organization: string;
   link?: string;
+  mediaFile?: File | null;
 }): {
   isValid: boolean;
   error: string | null;
-  invalidField: "title" | "organization" | "link" | null;
+  invalidField: "title" | "description" | "organization" | "link" | "mediaFile" | null;
 } {
   const trimmedTitle = data.title.trim();
   if (!trimmedTitle) {
     return { isValid: false, error: "Title is required", invalidField: "title" };
+  }
+
+  const trimmedDescription = data.description ? data.description.trim() : "";
+  if (!trimmedDescription) {
+    return {
+      isValid: false,
+      error: "Description is required",
+      invalidField: "description",
+    };
   }
 
   const trimmedOrg = data.organization.trim();
@@ -77,6 +92,14 @@ export function validateCertificateForm(data: {
       isValid: false,
       error: "Credential URL must start with http:// or https://",
       invalidField: "link",
+    };
+  }
+
+  if (!data.mediaFile) {
+    return {
+      isValid: false,
+      error: "Certificate media is required",
+      invalidField: "mediaFile",
     };
   }
 
@@ -128,12 +151,16 @@ export function AddCertificateForm({
   const [link, setLink] = useState(initialValues?.link ?? "");
   const [organization, setOrganization] = useState(initialValues?.organization ?? "");
   const [weight, setWeight] = useState(initialValues?.weight ?? 1);
+  const [featured, setFeatured] = useState(Boolean(initialValues?.featured));
   const [createdAt, setCreatedAt] = useState(initialValues?.createdAt ?? toDateInputValue(new Date()));
   const [mediaFile, setMediaFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(initialError);
-  const [invalidField, setInvalidField] = useState<"title" | "organization" | "link" | null>(initialInvalidField);
+  const [invalidField, setInvalidField] = useState<
+    "title" | "description" | "organization" | "link" | "mediaFile" | null
+  >(initialInvalidField);
 
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const descriptionInputRef = useRef<HTMLInputElement>(null);
   const orgInputRef = useRef<HTMLInputElement>(null);
   const linkInputRef = useRef<HTMLInputElement>(null);
 
@@ -142,12 +169,20 @@ export function AddCertificateForm({
     setError(null);
     setInvalidField(null);
 
-    const validation = validateCertificateForm({ title, organization, link });
+    const validation = validateCertificateForm({
+      title,
+      description,
+      organization,
+      link,
+      mediaFile,
+    });
     if (!validation.isValid) {
       setError(validation.error);
       setInvalidField(validation.invalidField);
       if (validation.invalidField === "title") {
         scrollFieldIntoViewAndFocus(titleInputRef.current);
+      } else if (validation.invalidField === "description") {
+        scrollFieldIntoViewAndFocus(descriptionInputRef.current);
       } else if (validation.invalidField === "organization") {
         scrollFieldIntoViewAndFocus(orgInputRef.current);
       } else if (validation.invalidField === "link") {
@@ -163,6 +198,7 @@ export function AddCertificateForm({
         link,
         organization,
         weight,
+        featured,
         createdAt,
         mediaFile,
       });
@@ -174,6 +210,7 @@ export function AddCertificateForm({
       setLink("");
       setOrganization("");
       setWeight(1);
+      setFeatured(false);
       setCreatedAt(toDateInputValue(new Date()));
       setMediaFile(null);
       setInvalidField(null);
@@ -233,13 +270,22 @@ export function AddCertificateForm({
                 Description:
               </label>
               <input
+                ref={descriptionInputRef}
                 id="add-cert-description"
                 type="text"
                 value={description}
-                onChange={(e) => setDescription(e.target.value)}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  if (invalidField === "description") {
+                    setInvalidField(null);
+                    setError(null);
+                  }
+                }}
                 disabled={isSubmitting}
                 data-ascii="skip"
-                placeholder="Optional description"
+                placeholder="Certificate description"
+                aria-invalid={invalidField === "description" ? true : undefined}
+                aria-describedby={invalidField === "description" && error ? "add-cert-error" : undefined}
                 className="bg-transparent border-b border-white text-white font-mono text-xs sm:text-sm px-1 py-0.5 focus:outline-none focus:border-eva-teal w-full max-w-md transition-colors placeholder:text-white/25"
               />
             </div>
@@ -298,16 +344,30 @@ export function AddCertificateForm({
             </div>
 
             {/* Weight Select */}
-            <div className="flex items-baseline gap-2">
-              <label htmlFor="add-cert-weight" className="shrink-0 tracking-wide font-normal">
-                weight:
+            <div className="flex flex-wrap items-center gap-6">
+              <div className="flex items-baseline gap-2">
+                <label htmlFor="add-cert-weight" className="shrink-0 tracking-wide font-normal">
+                  weight:
+                </label>
+                <WeightSelect
+                  id="add-cert-weight"
+                  value={weight}
+                  onChange={setWeight}
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-white cursor-pointer">
+                <span>featured</span>
+                <input
+                  id="add-cert-featured"
+                  type="checkbox"
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
+                  disabled={isSubmitting}
+                  className="accent-eva-teal w-4 h-4 cursor-pointer"
+                />
               </label>
-              <WeightSelect
-                id="add-cert-weight"
-                value={weight}
-                onChange={setWeight}
-                disabled={isSubmitting}
-              />
             </div>
 
             {/* Created At Date Picker */}
@@ -362,7 +422,13 @@ export function AddCertificateForm({
             <CertificateUploadBox
               variant="purple"
               selectedFile={mediaFile}
-              onFileSelect={(file) => setMediaFile(file)}
+              onFileSelect={(file) => {
+                setMediaFile(file);
+                if (invalidField === "mediaFile") {
+                  setInvalidField(null);
+                  setError(null);
+                }
+              }}
               disabled={isSubmitting}
               isUploading={isSubmitting && Boolean(mediaFile)}
             />

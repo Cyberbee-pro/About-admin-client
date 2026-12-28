@@ -72,10 +72,17 @@ export function CertificatesGrid({
                   data-ascii="surface"
                   className="relative bg-[#7B47DC] hover:bg-[#8550e6] transition-colors p-3.5 sm:p-4 text-white flex flex-col justify-between select-none group min-h-[160px] sm:min-h-[175px]"
                 >
-                  {/* Top Row: Approved Additions (Edit & Delete buttons) */}
-                  <div className="flex items-center justify-between w-full mb-2">
-                    <div className="font-mono text-[10px] text-white/70 uppercase tracking-wider">
-                      LV.{cert.weight || 1}
+                  {/* Top Row: Weight, Featured badge, and Edit & Delete buttons */}
+                  <div className="flex items-center justify-between gap-2 w-full mb-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="font-mono text-[10px] text-white/70 uppercase tracking-wider shrink-0">
+                        LV.{cert.weight || 1}
+                      </div>
+                      {cert.featured && (
+                        <span className="px-1.5 py-0.5 bg-black/65 border border-eva-teal/60 text-eva-teal font-mono text-[10px] leading-none shrink-0">
+                          ★ featured
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0 z-10">
                       <button
