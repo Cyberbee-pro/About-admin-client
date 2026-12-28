@@ -8,8 +8,7 @@ import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { HeaderTitle } from "@/components/admin/HeaderTitle";
 import { SocialLinksPanel } from "@/app/admin/connect/components/SocialLinksPanel";
 import { ResumeUploadCard } from "@/app/admin/connect/components/ResumeUploadCard";
-import { ContactMessagesSection } from "@/app/admin/connect/components/ContactMessagesSection";
-import { ContactMessage, SiteSocialLink } from "@/lib/api/types";
+import { SiteSocialLink } from "@/lib/api/types";
 
 describe("GET IN TOUCH (/admin/connect) Components & Theme Rules", () => {
   test("AdminSidebar links GET IN TOUCH to /admin/connect and HeaderTitle maps breadcrumb", () => {
@@ -163,61 +162,44 @@ describe("GET IN TOUCH (/admin/connect) Components & Theme Rules", () => {
     assert.match(uploadedHtml, /Remove/);
   });
 
-  test("ContactMessagesSection renders empty state, unread triage controls, and encoded mailto reply link", () => {
-    const emptyHtml = renderToString(
-      <ContactMessagesSection
-        messages={[]}
-        unreadCount={0}
+  test("SocialLinksPanel renders Email + Subaddress (+tag) with live mailto preview for email platform", () => {
+    const emailSocial: SiteSocialLink = {
+      id: "mail-1",
+      _id: "mail-1",
+      label: "Mail",
+      url: "mailto:cyb.shibrajdas+approach@gmail.com",
+      subaddress: "approach",
+      platform: "email",
+      icon: "email",
+      order: 1,
+      visible: true,
+    };
+
+    const emailHtml = renderToString(
+      <SocialLinksPanel
+        socials={[emailSocial]}
         loading={false}
         error={null}
-        busyMessageId={null}
-        onToggleRead={async () => {}}
+        isSubmitting={false}
+        busySocialId={null}
+        editingSocial={emailSocial}
+        onStartEdit={() => {}}
+        onCancelEdit={() => {}}
+        onSubmit={async () => {}}
+        onToggleVisible={async () => {}}
         onRequestDelete={() => {}}
         onRetry={() => {}}
       />
     );
-    assert.match(emptyHtml, /data-testid="messages-empty-state"/);
 
-    const msgs: ContactMessage[] = [
-      {
-        id: "msg-1",
-        _id: "msg-1",
-        name: "Shinji",
-        email: "shinji+eva@nerv.example",
-        message: "Checking in on portfolio contact.",
-        read: false,
-        createdAt: "2026-12-22T10:15:00.000Z",
-      },
-      {
-        id: "msg-2",
-        _id: "msg-2",
-        name: "Rei",
-        email: "rei@nerv.example",
-        message: "Already read message.",
-        read: true,
-        createdAt: "2026-12-21T08:00:00.000Z",
-      },
-    ];
-
-    const listHtml = renderToString(
-      <ContactMessagesSection
-        messages={msgs}
-        unreadCount={1}
-        loading={false}
-        error={null}
-        busyMessageId={null}
-        onToggleRead={async () => {}}
-        onRequestDelete={() => {}}
-        onRetry={() => {}}
-      />
-    );
-    assert.match(listHtml, /1 unread/);
-    assert.match(listHtml, /UNREAD/);
-    assert.match(listHtml, /Mark Read/);
-    assert.match(listHtml, /Mark Unread/);
-    assert.match(listHtml, /href="mailto:shinji%2Beva%40nerv\.example"/);
-    assert.match(listHtml, /Reply ↗/);
-    assert.match(listHtml, /Checking in on portfolio contact\./);
+    assert.match(emailHtml, /id="connect-social-email"/);
+    assert.match(emailHtml, /value="cyb\.shibrajdas@gmail\.com"/);
+    assert.match(emailHtml, /id="connect-social-subaddress"/);
+    assert.match(emailHtml, /value="approach"/);
+    assert.match(emailHtml, /data-testid="email-mailto-preview"/);
+    assert.match(emailHtml, /mailto:cyb\.shibrajdas\+approach@gmail\.com/);
+    assert.match(emailHtml, /data-dirty="false"/);
+    assert.doesNotMatch(emailHtml, /id="connect-social-url"/);
   });
 
   test("new connect route and service contain zero raw #hex or rgb( literals", () => {
@@ -227,7 +209,6 @@ describe("GET IN TOUCH (/admin/connect) Components & Theme Rules", () => {
       "src/app/admin/connect/page.tsx",
       "src/app/admin/connect/components/SocialLinksPanel.tsx",
       "src/app/admin/connect/components/ResumeUploadCard.tsx",
-      "src/app/admin/connect/components/ContactMessagesSection.tsx",
     ];
     for (const rel of connectFiles) {
       const src = fs.readFileSync(path.join(process.cwd(), rel), "utf8");

@@ -271,3 +271,25 @@ data class ApiPaginatedResponse<T>(
     val message: String? = null
 )
 ```
+
+---
+
+## 6. Connect / Site Social Link Model
+
+> Note: `ContactMessage`, `POST /api/v1/contact`, and `/api/v1/admin/messages*` have been removed from the API contract.
+
+```kotlin
+@Serializable
+data class SiteSocialLink(
+    @SerialName("_id") val id: String,
+    val label: String,
+    val url: String,                // http(s):// for non-email; canonical mailto: for email
+    val subaddress: String = "",    // optional RFC 5233 +tag for email platform (max 64 chars)
+    val platform: String,
+    val icon: String? = null,
+    val order: Int = 0,
+    val visible: Boolean = true,
+    val createdAt: String? = null,
+    val updatedAt: String? = null
+)
+```

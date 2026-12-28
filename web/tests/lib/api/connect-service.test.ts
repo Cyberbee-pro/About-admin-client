@@ -3,21 +3,18 @@ import assert from "node:assert/strict";
 import {
   createSocialLink,
   deleteAdminResume,
-  deleteContactMessage,
   deleteSocialLink,
-  emitUnreadMessagesCount,
   getAdminSocials,
   getConnect,
-  getContactMessages,
-  UNREAD_MESSAGES_EVENT_NAME,
-  updateContactMessage,
   updateSocialLink,
   uploadAdminResume,
 } from "@/lib/api/connectService";
 import { ApiClientError } from "@/lib/api/client";
 import {
+  buildCanonicalMailtoUrl,
   classifyConnectError,
   isValidSocialUrl,
+  parseEmailSocialValue,
   RESUME_MAX_SIZE_BYTES,
   validateResumePdfFile,
   validateSocialLinkForm,
@@ -194,67 +191,6 @@ describe("GET IN TOUCH / Connect API Service", () => {
     assert.equal(deleteUrl, "https://api.example.com/api/v1/admin/resume");
     assert.equal(deleteMethod, "DELETE");
   });
-
-  test("messages endpoints send explicit boolean read on PATCH and cache: no-store on GET", async () => {
-    const calls: Array<{ url: string; method: string; cache?: RequestCache; body?: string }> = [];
-
-    global.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      calls.push({
-        url: String(input),
-        method: init?.method ?? "",
-        cache: init?.cache,
-        body: typeof init?.body === "string" ? init.body : undefined,
-      });
-      return new Response(
-        JSON.stringify({
-          success: true,
-          count: 0,
-          unreadCount: 0,
-          data: [],
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
-    }) as typeof fetch;
-
-    await getContactMessages();
-    await updateContactMessage("m1", { read: true });
-    await deleteContactMessage("m1");
-
-    assert.equal(calls[0].url, "https://api.example.com/api/v1/admin/messages");
-    assert.equal(calls[0].method, "GET");
-    assert.equal(calls[0].cache, "no-store");
-
-    assert.equal(calls[1].url, "https://api.example.com/api/v1/admin/messages/m1");
-    assert.equal(calls[1].method, "PATCH");
-    assert.deepEqual(JSON.parse(calls[1].body ?? "{}"), { read: true });
-
-    assert.equal(calls[2].url, "https://api.example.com/api/v1/admin/messages/m1");
-    assert.equal(calls[2].method, "DELETE");
-  });
-
-  test("emitUnreadMessagesCount dispatches CustomEvent safely", () => {
-    const g = globalThis as Record<string, unknown>;
-    const prevWindow = g.window;
-    let received: number | null = null;
-
-    g.window = {
-      dispatchEvent: (event: CustomEvent<{ unreadCount: number }>) => {
-        if (event.type === UNREAD_MESSAGES_EVENT_NAME) {
-          received = event.detail.unreadCount;
-        }
-        return true;
-      },
-    };
-
-    try {
-      emitUnreadMessagesCount(4);
-      assert.equal(received, 4);
-      emitUnreadMessagesCount(-2);
-      assert.equal(received, 0);
-    } finally {
-      g.window = prevWindow;
-    }
-  });
 });
 
 describe("Connect Validation & Error Classification Helpers", () => {
@@ -278,6 +214,118 @@ describe("Connect Validation & Error Classification Helpers", () => {
         visible: true,
       }).invalidField,
       "url"
+    );
+    assert.equal(
+      validateSocialLinkForm({
+        label: "Non-email mailto",
+        platform: "website",
+        url: "mailto:pilot@example.com",
+        order: "0",
+        visible: true,
+      }).invalidField,
+      "url"
+    );
+  });
+
+  test("email platform builds canonical mailto with optional subaddress, preserves dots, and clears with empty string", () => {
+    const withTag = validateSocialLinkForm({
+      label: "Mail",
+      platform: "email",
+      url: "",
+      email: "cyb.shibrajdas@gmail.com",
+      subaddress: "+approach",
+      order: "1",
+      visible: true,
+    });
+    assert.equal(withTag.isValid, true);
+    assert.equal(withTag.normalized?.url, "mailto:cyb.shibrajdas+approach@gmail.com");
+    assert.equal(withTag.normalized?.subaddress, "approach");
+
+    const cleared = validateSocialLinkForm({
+      label: "Mail",
+      platform: "email",
+      url: "",
+      email: "mailto:cyb.shibrajdas@gmail.com",
+      subaddress: "",
+      order: "1",
+      visible: true,
+    });
+    assert.equal(cleared.isValid, true);
+    assert.equal(cleared.normalized?.url, "mailto:cyb.shibrajdas@gmail.com");
+    assert.equal(cleared.normalized?.subaddress, "");
+
+    assert.equal(
+      buildCanonicalMailtoUrl("cyb.shibrajdas@gmail.com", "bad tag").invalidField,
+      "subaddress"
+    );
+    assert.equal(
+      buildCanonicalMailtoUrl("cyb.shibrajdas@gmail.com", "bad@tag").invalidField,
+      "subaddress"
+    );
+    assert.equal(
+      buildCanonicalMailtoUrl("cyb.shibrajdas@gmail.com", "a+b").invalidField,
+      "subaddress"
+    );
+    assert.equal(
+      buildCanonicalMailtoUrl("cyb.shibrajdas@gmail.com", "x".repeat(65)).invalidField,
+      "subaddress"
+    );
+
+    assert.deepEqual(
+      parseEmailSocialValue("mailto:cyb.shibrajdas+approach@gmail.com"),
+      { email: "cyb.shibrajdas@gmail.com", subaddress: "approach" }
+    );
+    assert.deepEqual(
+      parseEmailSocialValue("mailto:cyb.shibrajdas@gmail.com", "override"),
+      { email: "cyb.shibrajdas@gmail.com", subaddress: "override" }
+    );
+  });
+
+  test("RFC 6068 percent-encodes reserved local-part chars without double-encoding mailto inputs", () => {
+    // Raw addresses with reserved characters
+    const hashRaw = buildCanonicalMailtoUrl("first#last@example.com");
+    assert.equal(hashRaw.isValid, true);
+    assert.equal(hashRaw.mailto, "mailto:first%23last@example.com");
+
+    const hashWithSub = buildCanonicalMailtoUrl("first#last@example.com", "approach");
+    assert.equal(hashWithSub.isValid, true);
+    assert.equal(hashWithSub.mailto, "mailto:first%23last+approach@example.com");
+
+    const queryRaw = buildCanonicalMailtoUrl("alice?jobs@example.com");
+    assert.equal(queryRaw.isValid, true);
+    assert.equal(queryRaw.mailto, "mailto:alice%3Fjobs@example.com");
+
+    const percentRaw = buildCanonicalMailtoUrl("a%b@example.com");
+    assert.equal(percentRaw.isValid, true);
+    assert.equal(percentRaw.mailto, "mailto:a%25b@example.com");
+
+    // Existing encoded mailto URIs round-trip cleanly without double encoding
+    const encodedHash = buildCanonicalMailtoUrl("mailto:first%23last@example.com");
+    assert.equal(encodedHash.isValid, true);
+    assert.equal(encodedHash.mailto, "mailto:first%23last@example.com");
+    assert.equal(encodedHash.mailto?.includes("%2523"), false);
+
+    const encodedQuerySub = buildCanonicalMailtoUrl("mailto:alice%3Fjobs+hiring@example.com");
+    assert.equal(encodedQuerySub.isValid, true);
+    assert.equal(encodedQuerySub.mailto, "mailto:alice%3Fjobs+hiring@example.com");
+    assert.equal(encodedQuerySub.mailto?.includes("%253F"), false);
+
+    assert.deepEqual(
+      parseEmailSocialValue("mailto:first%23last@example.com"),
+      { email: "first#last@example.com", subaddress: "" }
+    );
+    assert.deepEqual(
+      parseEmailSocialValue("mailto:alice%3Fjobs+hiring@example.com"),
+      { email: "alice?jobs@example.com", subaddress: "hiring" }
+    );
+
+    // Malformed percent-escape in mailto: fails cleanly without throwing
+    const malformed = buildCanonicalMailtoUrl("mailto:bad%ZZ@example.com");
+    assert.equal(malformed.isValid, false);
+    assert.equal(malformed.invalidField, "email");
+    assert.deepEqual(
+      parseEmailSocialValue("mailto:bad%ZZ@example.com"),
+      { email: "", subaddress: "" }
     );
   });
 

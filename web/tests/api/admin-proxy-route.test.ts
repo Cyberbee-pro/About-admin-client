@@ -149,7 +149,7 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
     assert.ok(upstreamBody.includes("Updated Name"));
   });
 
-  test("proxies authenticated PATCH requests for socials and messages without 405", async () => {
+  test("proxies authenticated PATCH request for socials without 405", async () => {
     const sessionToken = createAdminSessionToken("Cyberbee-pro");
     const forwarded: Array<{ url: string; method: string; auth: string | null; body: string; duplex?: string }> = [];
 
@@ -179,38 +179,19 @@ describe("Admin Proxy Route Handler (/api/admin/[[...path]])", () => {
         origin: "http://localhost:3000",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ visible: false }),
+      body: JSON.stringify({ visible: false, subaddress: "" }),
     });
     const socialRes = await PATCH(socialReq, {
       params: Promise.resolve({ path: ["api", "v1", "admin", "socials", "s1"] }),
     });
     assert.strictEqual(socialRes.status, 200);
 
-    const msgReq = new NextRequest("http://localhost:3000/api/admin/api/v1/admin/messages/m1", {
-      method: "PATCH",
-      headers: {
-        cookie: `${COOKIE_ADMIN_SESSION}=${sessionToken}`,
-        origin: "http://localhost:3000",
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ read: true }),
-    });
-    const msgRes = await PATCH(msgReq, {
-      params: Promise.resolve({ path: ["api", "v1", "admin", "messages", "m1"] }),
-    });
-    assert.strictEqual(msgRes.status, 200);
-
+    assert.strictEqual(forwarded.length, 1);
     assert.strictEqual(forwarded[0].url, "https://backend.example.com/api/v1/admin/socials/s1");
     assert.strictEqual(forwarded[0].method, "PATCH");
     assert.strictEqual(forwarded[0].auth, "Bearer server-side-super-secret-12345");
     assert.strictEqual(forwarded[0].duplex, "half");
-    assert.deepStrictEqual(JSON.parse(forwarded[0].body), { visible: false });
-
-    assert.strictEqual(forwarded[1].url, "https://backend.example.com/api/v1/admin/messages/m1");
-    assert.strictEqual(forwarded[1].method, "PATCH");
-    assert.strictEqual(forwarded[1].auth, "Bearer server-side-super-secret-12345");
-    assert.strictEqual(forwarded[1].duplex, "half");
-    assert.deepStrictEqual(JSON.parse(forwarded[1].body), { read: true });
+    assert.deepStrictEqual(JSON.parse(forwarded[0].body), { visible: false, subaddress: "" });
   });
 
   test("proxies authenticated POST request with multipart form data", async () => {

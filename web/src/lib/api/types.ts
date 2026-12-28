@@ -496,6 +496,7 @@ export interface SiteSocialLink {
   _id: string;
   label: string;
   url: string;
+  subaddress?: string;
   platform: string;
   icon?: string;
   order: number;
@@ -507,6 +508,7 @@ export interface SiteSocialLink {
 export interface CreateSiteSocialLinkInput {
   label: string;
   url: string;
+  subaddress?: string;
   platform: string;
   icon?: string;
   order?: number;
@@ -540,25 +542,4 @@ export interface ResumeMutationResponse {
   fileName: string;
   updatedAt: string | null;
   data: ResumeAssetSummary;
-}
-
-export interface ContactMessage {
-  id: string;
-  _id: string;
-  name: string;
-  email: string;
-  message: string;
-  read: boolean;
-  createdAt: string;
-}
-
-export interface ContactMessagesResponse {
-  success: boolean;
-  count: number;
-  unreadCount: number;
-  data: ContactMessage[];
-}
-
-export interface UpdateContactMessageInput {
-  read: boolean;
 }

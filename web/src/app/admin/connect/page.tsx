@@ -3,21 +3,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import {
-  ContactMessage,
-  ResumeAssetSummary,
-  SiteSocialLink,
-} from "@/lib/api/types";
+import { ResumeAssetSummary, SiteSocialLink } from "@/lib/api/types";
 import {
   createSocialLink,
   deleteAdminResume,
-  deleteContactMessage,
   deleteSocialLink,
-  emitUnreadMessagesCount,
   getAdminSocials,
   getConnect,
-  getContactMessages,
-  updateContactMessage,
   updateSocialLink,
   uploadAdminResume,
 } from "@/lib/api/connectService";
@@ -27,12 +19,7 @@ import SocialLinksPanel, {
   SocialLinkSubmitPayload,
 } from "./components/SocialLinksPanel";
 import ResumeUploadCard from "./components/ResumeUploadCard";
-import ContactMessagesSection from "./components/ContactMessagesSection";
-import {
-  classifyConnectError,
-  resolveMessageId,
-  resolveSocialId,
-} from "./utils";
+import { classifyConnectError, resolveSocialId } from "./utils";
 
 const PatternWaves = dynamic(() => import("@/components/designs/PatternWaves"), {
   ssr: false,
@@ -40,8 +27,7 @@ const PatternWaves = dynamic(() => import("@/components/designs/PatternWaves"), 
 
 type PendingDeleteTarget =
   | { kind: "social"; item: SiteSocialLink }
-  | { kind: "resume" }
-  | { kind: "message"; item: ContactMessage };
+  | { kind: "resume" };
 
 export default function ConnectAdminPage() {
   const router = useRouter();
@@ -49,7 +35,6 @@ export default function ConnectAdminPage() {
   // Independent latest-request-wins guards per resource
   const { execute: executeSocials } = useLatestRequest();
   const { execute: executeResume } = useLatestRequest();
-  const { execute: executeMessages } = useLatestRequest();
 
   const [socials, setSocials] = useState<SiteSocialLink[]>([]);
   const [socialsLoading, setSocialsLoading] = useState(true);
@@ -63,12 +48,6 @@ export default function ConnectAdminPage() {
   const [resumeError, setResumeError] = useState<string | null>(null);
   const [isUploadingResume, setIsUploadingResume] = useState(false);
   const [isRemovingResume, setIsRemovingResume] = useState(false);
-
-  const [messages, setMessages] = useState<ContactMessage[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [messagesLoading, setMessagesLoading] = useState(true);
-  const [messagesError, setMessagesError] = useState<string | null>(null);
-  const [busyMessageId, setBusyMessageId] = useState<string | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<PendingDeleteTarget | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -130,43 +109,17 @@ export default function ConnectAdminPage() {
     });
   }, [executeResume, handleUnauthorized]);
 
-  const loadMessages = useCallback(async () => {
-    setMessagesLoading(true);
-    await executeMessages(() => getContactMessages(), {
-      onSuccess: (res) => {
-        const list = res.data ?? [];
-        const nextUnread =
-          typeof res.unreadCount === "number"
-            ? Math.max(0, res.unreadCount)
-            : list.filter((m) => !m.read).length;
-        setMessages(list);
-        setUnreadCount(nextUnread);
-        setMessagesError(null);
-        emitUnreadMessagesCount(nextUnread);
-      },
-      onError: (err) => {
-        const info = classifyConnectError(err, "Failed to fetch contact messages.");
-        setMessagesError(info.message);
-        if (info.isUnauthorized) handleUnauthorized();
-      },
-      onSettled: (isLatest) => {
-        if (isLatest) setMessagesLoading(false);
-      },
-    });
-  }, [executeMessages, handleUnauthorized]);
-
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
       if (!active) return;
       void loadSocials();
       void loadResume();
-      void loadMessages();
     });
     return () => {
       active = false;
     };
-  }, [loadSocials, loadResume, loadMessages]);
+  }, [loadSocials, loadResume]);
 
   const handleSubmitSocial = async (
     payload: SocialLinkSubmitPayload,
@@ -240,26 +193,6 @@ export default function ConnectAdminPage() {
     }
   };
 
-  const handleToggleMessageRead = async (msg: ContactMessage) => {
-    const id = resolveMessageId(msg);
-    setBusyMessageId(id);
-    setStatusNotice(null);
-    try {
-      await updateContactMessage(id, { read: !msg.read });
-      setStatusNotice({
-        type: "success",
-        message: `Message from "${msg.name}" marked ${!msg.read ? "read" : "unread"}.`,
-      });
-      await loadMessages();
-    } catch (err) {
-      const info = classifyConnectError(err, "Failed to update message status.");
-      setStatusNotice({ type: "error", message: info.message });
-      if (info.isUnauthorized) handleUnauthorized();
-    } finally {
-      setBusyMessageId(null);
-    }
-  };
-
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setIsDeleting(true);
@@ -278,7 +211,7 @@ export default function ConnectAdminPage() {
         });
         setDeleteTarget(null);
         await loadSocials();
-      } else if (deleteTarget.kind === "resume") {
+      } else {
         setIsRemovingResume(true);
         await deleteAdminResume();
         setStatusNotice({
@@ -287,15 +220,6 @@ export default function ConnectAdminPage() {
         });
         setDeleteTarget(null);
         await loadResume();
-      } else {
-        const id = resolveMessageId(deleteTarget.item);
-        await deleteContactMessage(id);
-        setStatusNotice({
-          type: "success",
-          message: `Message from "${deleteTarget.item.name}" deleted.`,
-        });
-        setDeleteTarget(null);
-        await loadMessages();
       }
     } catch (err) {
       const info = classifyConnectError(err, "Failed to delete record.");
@@ -393,17 +317,6 @@ export default function ConnectAdminPage() {
             />
           </div>
         </section>
-
-        <ContactMessagesSection
-          messages={messages}
-          unreadCount={unreadCount}
-          loading={messagesLoading}
-          error={messagesError}
-          busyMessageId={busyMessageId}
-          onToggleRead={handleToggleMessageRead}
-          onRequestDelete={(item) => setDeleteTarget({ kind: "message", item })}
-          onRetry={() => void loadMessages()}
-        />
       </div>
 
       {/* Hazard Strip Footer pinned at bottom */}
@@ -421,19 +334,11 @@ export default function ConnectAdminPage() {
       {deleteTarget && (
         <DeleteConfirmModal
           isOpen={true}
-          itemType={
-            deleteTarget.kind === "social"
-              ? "social link"
-              : deleteTarget.kind === "resume"
-              ? "resume"
-              : "message"
-          }
+          itemType={deleteTarget.kind === "social" ? "social link" : "resume"}
           itemName={
             deleteTarget.kind === "social"
               ? deleteTarget.item.label
-              : deleteTarget.kind === "resume"
-              ? resume?.fileName || "resume.pdf"
-              : `message from ${deleteTarget.item.name}`
+              : resume?.fileName || "resume.pdf"
           }
           onConfirm={() => void handleConfirmDelete()}
           onCancel={() => {

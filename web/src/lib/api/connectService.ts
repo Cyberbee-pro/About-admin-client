@@ -4,36 +4,11 @@ import {
   ApiListResponse,
   ApiResponse,
   ConnectResponse,
-  ContactMessage,
-  ContactMessagesResponse,
   CreateSiteSocialLinkInput,
   ResumeMutationResponse,
   SiteSocialLink,
-  UpdateContactMessageInput,
   UpdateSiteSocialLinkInput,
 } from "./types";
-
-export const UNREAD_MESSAGES_EVENT_NAME = "nerv:unread-messages-updated";
-
-export interface UnreadMessagesEventDetail {
-  unreadCount: number;
-}
-
-/**
- * Broadcasts the latest server-verified unread message count so AdminSidebar
- * stays synchronized after inbox mutations without polling.
- */
-export function emitUnreadMessagesCount(unreadCount: number): void {
-  if (typeof window === "undefined" || typeof window.dispatchEvent !== "function") {
-    return;
-  }
-  const safeCount = Number.isFinite(unreadCount) ? Math.max(0, Math.floor(unreadCount)) : 0;
-  window.dispatchEvent(
-    new CustomEvent<UnreadMessagesEventDetail>(UNREAD_MESSAGES_EVENT_NAME, {
-      detail: { unreadCount: safeCount },
-    })
-  );
-}
 
 /**
  * Fetches visible footer social links and active resume metadata.
@@ -113,7 +88,7 @@ export async function deleteSocialLink(
 }
 
 /**
- * Uploads or replaces the singleton resume PDF (`POST /api/v1/admin/resume`).
+ * Uploads or replaces the active resume PDF (`POST /api/v1/admin/resume`).
  * Sends the file under multipart field `"resume"` without manually setting Content-Type.
  * Requires admin authentication.
  */
@@ -142,54 +117,4 @@ export async function deleteAdminResume(
     method: "DELETE",
     auth: options?.adminToken || true,
   });
-}
-
-/**
- * Lists incoming contact form submissions newest first with `unreadCount`.
- * Requires admin authentication.
- */
-export async function getContactMessages(
-  options?: ServiceAuthOption
-): Promise<ContactMessagesResponse> {
-  return apiClient<ContactMessagesResponse>("/api/v1/admin/messages", {
-    method: "GET",
-    auth: options?.adminToken || true,
-    cache: "no-store",
-  });
-}
-
-/**
- * Explicitly sets `read` status on a contact message (`PATCH /api/v1/admin/messages/:id`).
- * Requires admin authentication.
- */
-export async function updateContactMessage(
-  id: string,
-  data: UpdateContactMessageInput,
-  options?: ServiceAuthOption
-): Promise<ApiResponse<ContactMessage>> {
-  return apiClient<ApiResponse<ContactMessage>>(
-    `/api/v1/admin/messages/${encodeURIComponent(id)}`,
-    {
-      method: "PATCH",
-      body: { read: data.read },
-      auth: options?.adminToken || true,
-    }
-  );
-}
-
-/**
- * Deletes a contact message by ID.
- * Requires admin authentication.
- */
-export async function deleteContactMessage(
-  id: string,
-  options?: ServiceAuthOption
-): Promise<ApiResponse<ContactMessage>> {
-  return apiClient<ApiResponse<ContactMessage>>(
-    `/api/v1/admin/messages/${encodeURIComponent(id)}`,
-    {
-      method: "DELETE",
-      auth: options?.adminToken || true,
-    }
-  );
 }
