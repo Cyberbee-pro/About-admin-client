@@ -778,7 +778,16 @@ describe("Certificates Admin Module & Components", () => {
       assert.ok(html.includes("Add Certificate. . . ."), "Must render Add Certificate section");
       assert.ok(html.includes("Certificate description"), "Must use required Certificate description placeholder");
       assert.ok(!html.includes("Optional description"), "Must not say Optional description");
-      assert.ok(html.includes('id="add-cert-featured"') && !html.includes('id="add-cert-featured" type="checkbox" checked=""'), "Add featured checkbox defaults unchecked");
+      const featuredInputMatch = html.match(/<input\b[^>]*\bid="add-cert-featured"[^>]*>/i);
+      assert.ok(featuredInputMatch, "Add featured checkbox input must exist");
+      assert.ok(
+        /\btype="checkbox"/i.test(featuredInputMatch[0]),
+        "Add featured input must be a checkbox"
+      );
+      assert.ok(
+        !/\schecked(?:\s|=|\/|>)/i.test(featuredInputMatch[0]),
+        "Add featured checkbox must default unchecked regardless of attribute order"
+      );
       assert.ok(html.includes("Past Certificates"), "Must render Past Certificates section");
       assert.ok(html.includes("haz_strip.svg"), "Must render hazard stripe footer");
       assert.ok(html.includes("sticky bottom-0"), "Hazard stripe footer must be sticky at bottom-0");

@@ -49,6 +49,9 @@ export default function CertificatesPage() {
         onSuccess: (res) => {
           if (res && res.data) {
             setCertificates(res.data);
+            setDeleteTarget((prev) =>
+              prev && !res.data.some((c) => c._id === prev._id) ? null : prev
+            );
             setError(null);
           }
         },
@@ -189,13 +192,17 @@ export default function CertificatesPage() {
     if (!deleteTarget) return;
     setIsDeleting(true);
 
+    const deletedId = deleteTarget._id;
+    const deletedTitle = deleteTarget.title;
+
     try {
-      await deleteCertificate(deleteTarget._id);
+      await deleteCertificate(deletedId);
+      setDeleteTarget(null);
+      setCertificates((prev) => prev.filter((c) => c._id !== deletedId));
       setStatusNotice({
         type: "success",
-        message: `Certificate "${deleteTarget.title}" deleted.`,
+        message: `Certificate "${deletedTitle}" deleted.`,
       });
-      setDeleteTarget(null);
       await loadCertificates();
     } catch (err) {
       setStatusNotice({

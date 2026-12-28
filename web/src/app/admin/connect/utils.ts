@@ -70,7 +70,7 @@ export function isValidSocialUrl(rawUrl: string | null | undefined): boolean {
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === "http:" || parsed.protocol === "https:") {
-      return Boolean(parsed.hostname);
+      return /^https?:\/\//i.test(trimmed) && Boolean(parsed.hostname);
     }
     if (parsed.protocol === "mailto:") {
       const address = trimmed.slice("mailto:".length).split("?")[0]?.trim() ?? "";

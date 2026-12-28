@@ -92,6 +92,31 @@ describe("GET IN TOUCH (/admin/connect) Components & Theme Rules", () => {
     assert.match(populatedHtml, /SHOW/);
     assert.match(populatedHtml, /href="https:\/\/github\.com\/cyberbee"/);
     assert.doesNotMatch(populatedHtml, /href="javascript:/);
+
+    const editingHtml = renderToString(
+      <SocialLinksPanel
+        socials={socials}
+        loading={false}
+        error={null}
+        isSubmitting={false}
+        busySocialId={null}
+        editingSocial={socials[0]}
+        onStartEdit={() => {}}
+        onCancelEdit={() => {}}
+        onSubmit={async () => {}}
+        onToggleVisible={async () => {}}
+        onRequestDelete={() => {}}
+        onRetry={() => {}}
+      />
+    );
+    const hideBtnMatch = editingHtml.match(/<button\b[^>]*aria-label="Hide GitHub"[^>]*>/i);
+    assert.ok(hideBtnMatch, "Hide button for editing row must exist");
+    assert.ok(/\bdisabled(?:=""|\s|>)/i.test(hideBtnMatch[0]), "Visibility toggle must be disabled while editing that row");
+    assert.ok(hideBtnMatch[0].includes("title="), "Disabled visibility toggle must explain why via title");
+
+    const showOtherMatch = editingHtml.match(/<button\b[^>]*aria-label="Show Hidden Unsafe"[^>]*>/i);
+    assert.ok(showOtherMatch, "Show button for non-editing row must exist");
+    assert.ok(!/\bdisabled(?:=""|\s|>)/i.test(showOtherMatch[0]), "Non-editing row toggle must remain enabled");
   });
 
   test("ResumeUploadCard trusts extensionless Cloudinary URLs, never renders PDF inside <img>, and handles empty state", () => {
